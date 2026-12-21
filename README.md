@@ -14,6 +14,7 @@ The first widget is a countdown that automatically adapts its tint, blur, and co
   <img alt="Download Size" src="https://img.shields.io/badge/size-~1.14%20MB-blueviolet?style=flat-square" />
   <img alt="RAM Usage" src="https://img.shields.io/badge/RAM-~38--43%20MB-success?style=flat-square" />
   <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-none-lightgrey?style=flat-square" />
+  <a href="LICENSE.md"><img alt="License" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" /></a>
 </p>
 
 <p>
@@ -30,7 +31,7 @@ The first widget is a countdown that automatically adapts its tint, blur, and co
 
 ## Status
 
-> **Work in progress** — Glasshouse is actively being developed, though updates may be a bit slow right now while I'm in the middle of exams. Planned additions include a **clock**, a **music player**, and a **search bar** to replace Windows Search.
+> **Work in progress** — Glasshouse is actively being developed, though updates may be a bit slow right now while I'm in the middle of exams! Planned additions include a **clock**, a **music player**, and a **search bar**, and many more to come :3
 
 ---
 
