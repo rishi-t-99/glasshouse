@@ -21,3 +21,52 @@ The first widget is a countdown that automatically adapts its tint, blur, and co
 </div>
 
 ---
+
+## Screenshots
+
+<p align="center">
+  <img src="assets/screenshots/desktop.jpg" alt="Glasshouse desktop widget in Light Mode" width="100%" />
+</p>
+
+| Approximate (Light) | Approximate (Dark) | Exact Countdown (Dark) |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/light.png" alt="Approximate countdown light mode" width="260" /> | <img src="assets/screenshots/dark.png" alt="Approximate countdown dark mode" width="260" /> | <img src="assets/screenshots/prev.gif" alt="Exact countdown dark mode animation" width="260" /> |
+
+<p align="center">
+  <img src="assets/screenshots/settings.jpg" alt="Glasshouse Settings panel" width="380" />
+</p>
+
+---
+
+## Features
+
+- **Adaptive Glass Engine** — Dynamically samples and responds to your desktop wallpaper with configurable **Auto / Light / Dark** appearance, tint, and blur sliders.
+- **Exact & Approximate Countdowns** — Switch between live `DAYS / HOURS / MINUTES / SECONDS` and approximate day views (`~947 days`) with a single click.
+- **Multi-Event Paging** — Hover to add a new countdown or cycle smoothly between saved events with animated pagination dots.
+- **Customizable Controls** — Right-click anywhere on the widget to tune appearance, widget scale (`Small` / `Medium` / `Large`, `75%–150%`), motion, and window behaviour.
+- **Offline & Ultra-Lightweight** — Embeds the icon, `Inter` font, and rendering engine into a single ~1.14 MB executable. No cloud sync, no Electron/CEF bloat, and no package restore required.
+
+## Performance & Footprint
+
+| Metric | Value |
+| :--- | :--- |
+| **Download size** | ~1.14 MB |
+| **Installed size** | ~1.15 MB |
+| **Estimated RAM usage** | 38–43 MB |
+| **External dependencies** | None on Windows 11 x64 |
+
+---
+
+## Build and Run
+
+### Requirements
+- **Windows 11 (x64)**
+- **PowerShell** (see `requirements.txt` for the native Windows components used)
+
+### From Source
+
+Open PowerShell in the repository root and run:
+
+```powershell
+.\build.ps1
+.\Glasshouse.exe
