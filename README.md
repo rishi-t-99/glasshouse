@@ -1,27 +1,23 @@
+<div align="center">
+
+<img src="assets/Glasshouse.png" alt="Glasshouse Icon" width="96" />
+
 # Glasshouse
 
-Lightweight, offline desktop widgets for Windows 11. The first widget is a countdown that adapts to the wallpaper behind it.
+**Lightweight, offline, adaptive glass desktop widgets for Windows 11.**
 
-- **Download / installed size:** ~1.14 MB / ~1.15 MB
-- **RAM usage:** ~38–43 MB
-- **Dependencies:** None on Windows 11
+The first widget is a countdown that automatically adapts its tint, blur, and contrast to the wallpaper behind it—compiled into a single native executable with zero external runtime dependencies.
 
-Switch between days and live time with a click. Hover to add a countdown or move between events. Right-click to adjust the glass, size, motion, and window behaviour.
+<p>
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2011%20x64-0078D6?style=flat-square&logo=windows11&logoColor=white" />
+  <img alt="Language" src="https://img.shields.io/badge/C%23-99.4%25-239120?style=flat-square&logo=csharp&logoColor=white" />
+  <img alt="Download Size" src="https://img.shields.io/badge/size-~1.14%20MB-blueviolet?style=flat-square" />
+  <img alt="RAM Usage" src="https://img.shields.io/badge/RAM-~38--43%20MB-success?style=flat-square" />
+  <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-none-lightgrey?style=flat-square" />
+</p>
 
-## Screenshots
+[Features](#features) · [Screenshots](#screenshots) · [Build & Run](#build-and-run) · [Architecture](#architecture) · [Testing](#testing)
 
-![Desktop widget (Light Mode)](assets/screenshots/desktop.jpg)
+</div>
 
-| Approximate (Light) | Approximate (Dark) | Exact (Dark) |
-| :---: | :---: | :---: |
-| ![Approx Light](assets/screenshots/light.png) | ![Approx Dark](assets/screenshots/dark.png) | ![Exact Dark](assets/screenshots/prev.gif) |
-
-![Settings](assets/screenshots/settings.jpg)
-
-## Build and run
-
-On Windows 11 x64, open PowerShell in the repository root and run:
-
-```powershell
-.\build.ps1
-.\Glasshouse.exe
+---
