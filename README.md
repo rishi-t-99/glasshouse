@@ -22,9 +22,15 @@ The first widget is a countdown that automatically adapts its tint, blur, and co
   </a>
 </p>
 
-[Features](#features) · [Screenshots](#screenshots) · [Build & Run](#build-and-run) · [Architecture](#architecture) · [Roadmap](#roadmap)
+[Features](#features) · [Screenshots](#screenshots) · [Build & Run](#build-and-run) · [Usage](#usage) · [Testing](#testing)
 
 </div>
+
+---
+
+## Status
+
+> **Work in progress** — Glasshouse is actively being developed, though updates may be a bit slow right now while I'm in the middle of exams. Planned additions include a **clock**, a **music player**, and a **search bar** to replace Windows Search.
 
 ---
 
@@ -81,8 +87,3 @@ Open PowerShell in the repository root and run:
 ```powershell
 .\build.ps1
 .\Glasshouse.exe
-```
-
-## Status
-
-> **Work in progress** — Glasshouse is actively being developed, though updates may be a bit slow right now while I'm in the middle of exams. More widgets, polish, and features will be added as soon as they wrap up.
