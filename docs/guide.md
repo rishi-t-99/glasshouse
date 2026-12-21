@@ -1,0 +1,86 @@
+# Glasshouse for Windows
+
+Open Glasshouse.exe once. If you use the Open Glasshouse shortcut, it launches the same app. Quit from the tray before replacing the executable. It uses Windows Forms, Direct2D, GDI+ and the .NET Framework that ships with Windows 11. No packages are needed.
+
+- Drag the event name or the bottom date to move the glass. Right-click for the menu.
+- Click the countdown to switch between days and seconds. The arrows cycle through events. Hover and click + to create one. The green house tray icon opens the editor.
+- Lock position, Normal, Desktop only, Always on top, Reset position and Start with Windows are in the menu. Startup remains opt-in. The option is disabled where Windows blocks access to the startup key.
+- New installs use %APPDATA%\Glasshouse\countdowns.json. Upgrades keep using the existing %APPDATA%\Luma profile, including its settings, unless a Glasshouse profile already exists. The first native save keeps the previous JSON as countdowns.json.before-native. Changes from a second copy are detected before overwriting.
+- Approximate targets use local noon. Early, middle and late use the 5th, 15th and 25th, early year uses February 15, and next summer uses the next May 15. Relative months clamp to the end of the target month.
+- Right-click the widget or tray icon and choose **Settings...**. Select Auto, Light or Dark, adjust the glass and size, then click Apply. Cancel and Esc restore the previous settings. Reset defaults previews Auto, Medium, 49% tint, 24 px blur, Match display, desktop only, unlocked and snapping enabled. Startup changes take effect on Apply.
+- Inter 4.001 is embedded unchanged and loaded privately. Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter). The SIL Open Font License 1.1 is in Engine/Fonts/OFL.txt and embedded as OFL.txt.
+- Day mode schedules the next countdown change. Live mode uses short transitions and an alarm aligned to each second. Windows reduced motion settings disable those transitions. Reaching zero stops the countdown timer.
+
+## Size and appearance
+
+1. Right-click and choose **Settings...**. Try Small (75%), Medium (100%) and Large (150%), or adjust Size in 1% steps. The widget draws at the selected size multiplied by Windows display scaling. It moves inward or limits its size when space is tight. The controls in the dialog stay at the Windows scale.
+2. Apply saves the new preferences in `settings.txt` alongside the countdown file. Glasshouse reads the previous tint and size files when this file is absent. Your existing countdown file continues to store position, lock and topmost state.
+3. Compare the days and live views at Small and Large. Hover to reveal add, menu and arrow controls. Approximate dates retain their badge. Use the arrows or click a dot to switch countdowns.
+4. Switch between Light and Dark. A frosted edge rises for Light and falls for Dark in about half a second. Turning off Windows animation effects makes this change instant.
+5. In Auto, drag from a dark area to a bright area and back. The glass adapts over 250 ms. Each window samples its own wallpaper area. Separate brightness thresholds avoid flicker. Mixed backgrounds get extra tint.
+6. Small text uses a minimum opacity and Glasshouse checks the rendered glass after tint, blur and grain. It adds a neutral tint when the weakest text contrast would fall below the target. The check includes the backing of the APPROX badge. Contrast is measured using sRGB relative luminance and the designed opacity of fully covered text. Fading animation frames and partially covered glyph edges are excluded.
+
+## Motion and behaviour
+
+- Right-click and open Settings. Press Ctrl+Tab to switch tabs. Under Motion, Match display is recommended. Select 60 fps, 30 fps or Custom to cap motion and dragging. For Custom, select the number, type a value from 10 to 500 and press Enter, or click the minus and plus buttons. The display limits the effective rate. Reduce motion skips slides, rolls, theme transitions and popup animation.
+- Under Behaviour, choose Normal for a regular stacking order, Desktop only to keep the widget behind other windows, or Always on top. Lock position disables dragging.
+- Drag the title or footer to the top centre or any corner of the monitor’s working area. The visible card sits 14 logical pixels from each snapped edge, independent of widget size. The gap follows Windows display scaling. Positions on the previous exact snap points update when Glasshouse opens. The edge catches within about 18 logical pixels. Release to place the widget, drag away by more than 36 logical pixels to break free, or hold Shift to bypass snapping. Turn off Snap to desktop to disable it.
+
+## Testing motion
+
+1. Click the right arrow, then the left. Content slides left for next and right for previous over 500 ms. Both dimensions shrink together to 96% for the content and 98.5% for the card. The incoming page overshoots by 8 logical pixels, recoils once and settles. Watch a desktop feature through the middle of the glass to check that it stays aligned. The glass, navigation arrows and dots stay in place. The active dot updates with your selection.
+2. Click several times before the slide ends, then reverse direction. The next movement should start at the current position and settle on the last selection.
+3. Click the countdown to show live time. Watch a single second change, then a minute rollover. The changing digits should roll up over 390 ms while adjacent numbers and labels stay put.
+4. Change the Windows desktop picture. The background crossfades over 520 ms after the new wallpaper has loaded. When you drag the widget, the crop follows immediately.
+5. With animation effects disabled in Windows, repeat the steps. All changes should be immediate.
+
+Motion uses elapsed time and Windows compositor timing to follow the selected frame rate. A new frame is requested only while a transition is active. The benchmark measures eight next/previous slides separately from digit animation and idle time. It counts display callbacks that present frames from the first presentation to the last, excluding pauses between slides.
+
+## Testing the menu and settings
+
+1. Right-click the widget and the tray icon. Each opens the same glass menu with a 220 ms scale and fade with a single 0.8% overshoot when Windows animations are enabled. Try the menu near the screen edges.
+2. Move through the rows using Up, Down, Home and End. Enter or Space activates the highlighted action. Esc and clicking outside dismiss the menu.
+3. Choose **Settings...**. Use Tab and Shift+Tab to move between controls. On the slider, arrows adjust the value, Shift+arrows make larger changes, and Home and End select the extremes. Enter on the slider applies the preview. Esc restores your previous appearance.
+
+## Testing the countdown editor
+
+1. Right-click the widget and choose **Edit countdown**. The title bar moves the window. The event and note fields support native selection, undo and paste.
+2. Select the date to open the calendar. Click the month heading to choose a month or click it again to choose a year. Use the arrows or Page Up and Page Down to browse. Enter selects and Esc dismisses the picker.
+3. Select the hour, type 1007 and press P for 10:07 PM. The two hour digits should be fully visible. Select any segment and use Up and Down or the small chevrons to change it.
+4. Try an estimated date in **When**, then choose Cancel. Reopen to verify the old schedule was preserved. Use Save to keep intentional changes.
+
+## Testing the glass
+
+1. Place the widget across a bright and dark boundary in a static wallpaper. The glass should pick up the local colours as you drag. Switch the Windows picture while Glasshouse stays open and check that the glass refreshes without moving it. Try changing back with the widget in the same place. Look for a narrow highlight, a gentle bend at the edges and a soft shadow without a dark rectangle.
+2. Open **Settings...** and try all three appearances. At Medium and 100% display scaling the clear end uses 10% tint and a 12 px blur radius. The tinted end uses 75% and 32 px. Click Apply and reopen Glasshouse to check that it remembers the setting. Try Cancel on the next change.
+3. If there are two monitors with different pictures, drag to the other display and back. Check both desktop mode and always on top. Neither mode captures other windows.
+4. In days view move the mouse away and allow the widget to settle. Look for 0% CPU in Task Manager. Live time will still wake once per second.
+
+## How the surface works
+
+On a single display Glasshouse checks the current Windows desktop picture first. With multiple displays it queries the shell for each monitor's wallpaper and placement. When the shell service is unavailable the widget uses the system wallpaper, so different images may appear identical in that case. A solid desktop colour is used when there is no readable image. Center, tile, stretch, fit, fill and span are supported. Animated wallpapers are outside the scope of this build.
+
+Each monitor has a wallpaper cache at one quarter of the monitor width and height. Windows' wallpaper fit and position are applied in desktop coordinates. Direct2D runs the Gaussian blur and saturation pass at the reduced resolution. Changes to the picture, its placement, monitor setup or effective blur radius invalidate that pass. Popups use a separate cache if they need more blur. A metadata check at the end of a drag catches missed wallpaper notifications.
+
+During a drag, the compositor wakes a worker that requests at most one pending update. The window thread uses the latest pointer position to sample the relevant portion of the cached image. A precomputed per-pixel map refracts the rim over an 11 px band. The window receives its new coordinates and its glass, text and icons together in a single UpdateLayeredWindow call. Releasing the mouse stops the worker. The countdown's existing animations and day alarm remain independent of the drag clock.
+
+## Testing drag performance
+
+1. Drag the title or the footer slowly across an obvious change in your wallpaper, then reverse quickly several times. The blurred boundary should move across the card with the pointer. Release and watch for a delayed jump.
+2. Try dragging while the seconds roll, then enable Lock position. In days view with the pointer away, check idle CPU.
+3. From a writable scratch folder run Glasshouse.exe --drag-test to produce drag.txt. It uses a synthetic countdown and scripted pointer paths through the real window presentation code. It leaves the desktop refresh rate alone. Tests cover 30, 60, custom 90 and the active monitor's refresh rate. The last run moves only 110 px per second so that some refreshes intentionally reuse a position on fast displays.
+4. Each run lasts about three seconds. FPS counts submitted glass frames, work time measures sample through presentation, and interval includes the wait for the next refresh. Misses estimate the difference between expected refresh opportunities and delivered callbacks. Unchanged positions are counted separately. These are application measurements, not a scanout capture. Memory is process working set and private bytes in MiB. Compare runs at the same DPI and wallpaper.
+
+## Reusing the renderer
+
+Start with [the engine guide](../Engine/README.md) and [the note card](../Examples/NoteCard.cs). The engine builds by itself. The normal app build includes the same source and font in Glasshouse.exe so the shortcut and startup path stay the same.
+
+- Engine contains the glass, type, display scheduling, surfaces, menus, snapping, preferences and page motion.
+- Countdown contains the event model, storage, editor, countdown layout, digit animation and window logic.
+- Tests contains the existing app diagnostics. The isolated runner in Examples excludes the app entry point.
+
+Run `& .\Examples\verify.ps1` from the repository root in PowerShell for offscreen checks of motion, the settled frame, seconds redraws, cached wallpaper placement and contrast. It writes to Examples/test-output. It uses generated events and backgrounds. For display timing, use a live window on the target monitor.
+
+## Building and testing
+
+Run build.ps1 from the repository root. It embeds assets/Glasshouse.ico and the font. Run Glasshouse.exe --preview to save a sample render to the working directory. Run Glasshouse.exe --test from a writable test directory for synthetic event checks, an isolated window, a timed process benchmark and an editor render. The benchmark reads the existing countdown list for compatibility and writes synthetic events to test-state.json and mock appearance settings to test-glass.txt. The metrics log also records blur passes and wallpaper decodes during idle and live tests. Synthetic tests cover monitor boundaries, the slider endpoints, appearance changes, contrast, crop reuse and wallpaper placement. The test window also exercises moving between crops, a missed change, a generic settings broadcast, a slideshow notification and replacing a temporary picture in place. The contrast test renders bright, dark, mid-grey, busy and split backgrounds and records minimum contrast in metrics.txt. The contrast.png sheet shows Auto with the glass slider at Clear. Tests use synthetic files and leave the Windows wallpaper unchanged. It hides the tray icon and leaves startup settings untouched. Its working set includes shared Windows components and test code. Results depend on scaling, machine load and OS settings.

@@ -1,0 +1,35 @@
+# Local builds and shortcuts
+*.exe
+*.dll
+*.pdb
+*.lnk
+*.zip
+*.user
+*.suo
+.vs/
+.vscode/
+bin/
+obj/
+
+# Local events, preferences and backups
+countdowns.json*
+settings.txt*
+glass.txt*
+glass.size.txt*
+*.tmp
+*.bak
+.env
+.env.*
+
+# Render diagnostics and generated test data
+/Examples/test-output/
+/checks-*/
+/*.png
+/*.txt
+!/requirements.txt
+/test-*.json*
+/test-*.txt*
+/test-profile/
+Thumbs.db
+Desktop.ini
+.DS_Store

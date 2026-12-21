@@ -1,0 +1,46 @@
+using System;
+using System.IO;
+using System.Globalization;
+
+namespace Glasshouse.Rendering {
+
+public struct Preferences {
+    public GlassStyle Style;
+    public bool Reduced,Normal,Top,Locked,Snap,Startup;
+    public int RateMode,Custom;
+    public int Limit {get{return RateMode==0?0:RateMode==1?60:RateMode==2?30:Custom;}}
+    public static Preferences Default {
+        get{return new Preferences{Style=new GlassStyle(false,60,100,true),Snap=true,Custom=90};}
+    }
+    public static string FileName(string glass){return Path.Combine(Path.GetDirectoryName(glass),"settings.txt");}
+    public static Preferences Read(string glass,bool locked=false,bool top=false){
+        var p=Default;
+        var legacy=GlassPreferences.Read(glass);
+        p.Style=new GlassStyle(false,legacy.Level,legacy.Percent,true);
+        p.Locked=locked;p.Top=top;
+        try{
+            var file=FileName(glass);
+            if(!File.Exists(file))return p;
+            var parts=File.ReadAllText(file).Trim().Split('|');
+            if(parts.Length!=9 || parts[0]!="v1")return p;
+            int[] v=new int[8];
+            for(int i=0;i<v.Length;i++)if(!int.TryParse(parts[i+1],NumberStyles.None,CultureInfo.InvariantCulture,out v[i]))return p;
+            if(v[0]>2||v[1]>100||v[2]<75||v[2]>150||v[3]>3||v[4]<10||v[4]>500||v[5]>1||v[6]>1||v[7]>1)return p;
+            p.Style=new GlassStyle(v[0]==1,v[1],v[2],v[0]==0);
+            p.RateMode=v[3];p.Custom=v[4];p.Reduced=v[5]==1;p.Snap=v[6]==1;p.Normal=!p.Top && v[7]==1;
+        }catch(IOException){}catch(UnauthorizedAccessException){}
+        return p;
+    }
+    // The host application continues to own lock and topmost. Startup is read
+    // from the actual Windows entry to reflect changes outside the application.
+    public void Write(string glass){
+        var file=FileName(glass);
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        string data=String.Format(CultureInfo.InvariantCulture,"v1|{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}",
+            Style.Auto?0:Style.Light?1:2,Style.Level,Style.Percent,RateMode,Custom,Reduced?1:0,Snap?1:0,Normal?1:0);
+        string temp=file+".new";
+        File.WriteAllText(temp,data);
+        if(File.Exists(file))File.Replace(temp,file,null);else File.Move(temp,file);
+    }
+}
+}

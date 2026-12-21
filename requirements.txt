@@ -1,0 +1,7 @@
+# Glasshouse for Windows
+# Runtime: Windows 11 x64 with .NET Framework 4.8 or later (4.x).
+# Uses built-in Windows Forms, Direct2D, GDI+, DWM and Windows shell APIs.
+# Build: Windows PowerShell 5.1 or PowerShell 7 with the 64-bit .NET Framework
+# C# compiler at %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe.
+# The Inter font and app icon are bundled in this repository.
+# No external packages, Python environment or pip installation required.
