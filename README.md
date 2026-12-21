@@ -81,6 +81,7 @@ Open PowerShell in the repository root and run:
 ```powershell
 .\build.ps1
 .\Glasshouse.exe
+```
 
 ## Status
 
