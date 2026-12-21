@@ -16,25 +16,15 @@ The first widget is a countdown that automatically adapts its tint, blur, and co
   <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-none-lightgrey?style=flat-square" />
 </p>
 
-[Features](#features) · [Screenshots](#screenshots) · [Build & Run](#build-and-run) · [Architecture](#architecture) · [Testing](#testing)
+<p>
+  <a href="https://github.com/rishi-t-99/glasshouse/releases/latest">
+    <img alt="Download Glasshouse.exe" src="https://img.shields.io/badge/Download-Glasshouse.exe%20(1.14%20MB)-0078D6?style=for-the-badge&logo=github" />
+  </a>
+</p>
+
+[Features](#features) · [Screenshots](#screenshots) · [Build & Run](#build-and-run) · [Architecture](#architecture) · [Roadmap](#roadmap)
 
 </div>
-
----
-
-## Screenshots
-
-<p align="center">
-  <img src="assets/screenshots/desktop.jpg" alt="Glasshouse desktop widget in Light Mode" width="100%" />
-</p>
-
-| Approximate (Light) | Approximate (Dark) | Exact Countdown (Dark) |
-| :---: | :---: | :---: |
-| <img src="assets/screenshots/light.png" alt="Approximate countdown light mode" width="260" /> | <img src="assets/screenshots/dark.png" alt="Approximate countdown dark mode" width="260" /> | <img src="assets/screenshots/prev.gif" alt="Exact countdown dark mode animation" width="260" /> |
-
-<p align="center">
-  <img src="assets/screenshots/settings.jpg" alt="Glasshouse Settings panel" width="380" />
-</p>
 
 ---
 
@@ -56,17 +46,3 @@ The first widget is a countdown that automatically adapts its tint, blur, and co
 | **External dependencies** | None on Windows 11 x64 |
 
 ---
-
-## Build and Run
-
-### Requirements
-- **Windows 11 (x64)**
-- **PowerShell** (see `requirements.txt` for the native Windows components used)
-
-### From Source
-
-Open PowerShell in the repository root and run:
-
-```powershell
-.\build.ps1
-.\Glasshouse.exe
