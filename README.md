@@ -46,3 +46,38 @@ The first widget is a countdown that automatically adapts its tint, blur, and co
 | **External dependencies** | None on Windows 11 x64 |
 
 ---
+
+## Screenshots
+
+<p align="center">
+  <img src="assets/screenshots/prev.gif" alt="Sliding digit animation and adaptive glass preview" width="420" />
+</p>
+
+<details>
+<summary>More screenshots (Desktop, Light/Dark modes, Settings)</summary>
+
+<p align="center">
+  <img src="assets/screenshots/desktop.jpg" alt="Glasshouse desktop widget in Light Mode" width="100%" />
+</p>
+
+| Approximate (Light) | Approximate (Dark) | Settings |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/light.png" alt="Approximate countdown light mode" width="240" /> | <img src="assets/screenshots/dark.png" alt="Approximate countdown dark mode" width="240" /> | <img src="assets/screenshots/settings.jpg" alt="Glasshouse Settings panel" width="240" /> |
+
+</details>
+
+---
+
+## Build and Run
+
+### Requirements
+- **Windows 11 (x64)**
+- **PowerShell** (see `requirements.txt` for the native Windows components used)
+
+### From Source
+
+Open PowerShell in the repository root and run:
+
+```powershell
+.\build.ps1
+.\Glasshouse.exe
