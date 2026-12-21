@@ -81,3 +81,7 @@ Open PowerShell in the repository root and run:
 ```powershell
 .\build.ps1
 .\Glasshouse.exe
+
+## Status
+
+> **Work in progress** — Glasshouse is actively being developed, though updates may be a bit slow right now while I'm in the middle of exams. More widgets, polish, and features will be added as soon as they wrap up.
