@@ -1,4 +1,4 @@
-<img src="assets/Glasshouse.png" width="76" height="76" alt="Glasshouse icon"> # Glasshouse
+# Glasshouse
 
 Lightweight, offline desktop widgets for Windows 11. The first widget is a countdown that adapts to the wallpaper behind it.
 
