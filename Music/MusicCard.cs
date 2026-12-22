@@ -41,6 +41,7 @@ namespace Glasshouse.Music {
         public MusicCard(){pages[0]=new Track();}
         static double Time(double ms){return ms*PageMotion.Duration/Duration;}
         internal double Offset(double ms){return motion.At(Time(ms));}
+        internal int Buffered {get{return pages.Count;}}
         public bool Sliding {get{return motion.Active;}}
         public static float Ease(double t){
             t=Math.Max(0,Math.Min(1,t));return (float)(t*t*(3-2*t));
@@ -57,7 +58,14 @@ namespace Glasshouse.Music {
                 Current.Dispose();pages[motion.Target]=next;return;
             }
             from=Tint(ms);start=ms;
+            double position=Offset(ms);
             motion.Step(direction,Time(ms));
+            // The spring can be retargeted indefinitely. Retain only the two
+            // visible neighbours, the destination, and a small recoil margin.
+            foreach(int key in new List<int>(pages.Keys)){
+                if(Math.Abs(key-position)<=2 || Math.Abs(key-motion.Target)<=1)continue;
+                pages[key].Dispose();pages.Remove(key);
+            }
             Track replaced;
             if(pages.TryGetValue(motion.Target,out replaced))replaced.Dispose();
             pages[motion.Target]=next;

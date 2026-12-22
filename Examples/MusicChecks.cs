@@ -28,6 +28,12 @@ static class MusicChecks {
             Check(Math.Abs(view.Offset(800)-before)<.0001,"retarget");
             view.Set(new Track("D"),1,900,false);
             Check(!view.Sliding && view.Current.Title=="D","reduced motion");
+            for(int i=0;i<100;i++){
+                view.Set(new Track("Skip "+i),1,1000+i*120,true);
+                Check(view.Buffered<=8,"bounded artwork");
+            }
+            view.Finish(14000);
+            Check(view.Buffered==1 && view.Current.Title=="Skip 99","release artwork");
         }
         var screen=new Rectangle(0,0,1280,720);
         int count=0;

@@ -320,13 +320,14 @@ sealed partial class Widget:Form {
             options.ShowNear(Bounds,screen.WorkingArea);
             if(options.ShowDialog()==DialogResult.OK){
                 PreviewPreferences(options.Choices);
+                bool musicOnly=options.ExtraEnabled!=(companion!=null) && initial.Equals(prefs) && Location==sizeAnchor.Value;
                 SetMusic(options.ExtraEnabled);
                 if(available && initial.Startup!=prefs.Startup){
                     try{SetStartup(prefs.Startup);}
                     catch(Exception e){prefs.Startup=initial.Startup;MessageBox.Show(e.Message,"Startup setting");}
                 }
                 if(Location!=sizeAnchor.Value)state.pos=new Position{x=Left,y=Top};
-                SavePreferences();
+                if(!musicOnly)SavePreferences();
                 if(initial.Locked!=prefs.Locked || initial.Top!=prefs.Top || Location!=sizeAnchor.Value)Save();
             }else PreviewPreferences(initial);
         }
