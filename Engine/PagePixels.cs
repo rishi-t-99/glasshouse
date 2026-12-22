@@ -79,7 +79,7 @@ public sealed class PagePixels:IDisposable {
         if(pageWidth<=0)throw new ArgumentOutOfRangeException("pageWidth");
         double position=motion.At(ms);
         int left=(int)Math.Floor(position);
-        float zoom=1-.04f*(float)motion.Press(ms);
+        float zoom=motion.Zoom(ms);
         Begin();
         for(int slot=left;slot<=left+1;slot++){
             float offset=(float)((slot-position)*pageWidth);

@@ -5,7 +5,7 @@ using System.Drawing.Imaging;
 using System.Drawing.Drawing2D;
 using System.Collections.Generic;
 sealed class Face:GlassCard {
-    public const int W=336,H=160;
+    public const int W=WidgetKit.Width,H=WidgetKit.Height;
     public Face(TypeKit fonts,float scale):base(fonts,scale,W,H){}
     public static Color Accent(Countdown e){
         try{if(e!=null&&!String.IsNullOrEmpty(e.color))return ColorTranslator.FromHtml(e.color);}catch(ArgumentException){}
@@ -17,47 +17,25 @@ sealed class Face:GlassCard {
     public void Glass(Frost frost,Rectangle monitor,Point origin,Countdown item,GlassStyle style,bool animate=false){
         RenderGlass(frost,monitor,origin,Accent(item),style,animate);
     }
-    readonly StringFormat format=new StringFormat(StringFormat.GenericTypographic){FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter,LineAlignment=StringAlignment.Center};
+    readonly StringFormat format=WidgetKit.Line();
+    internal float Reveal=-1;
+    internal bool PagerFocus;
+    internal Marquee Titles;
     void Text(Graphics g,string text,Font f,float x,float cy,float width,int alpha,bool centered=false){
         if(String.IsNullOrEmpty(text))return;
         format.Alignment=centered?StringAlignment.Center:StringAlignment.Near;
         float h=f.Size*1.65f;
         using(var brush=new SolidBrush(Ink(Math.Max(alpha,Contrast.MinimumInk))))g.DrawString(text,f,brush,new RectangleF(x,cy-h*.5f,width,h),format);
     }
-    const float Pad=23, FooterY=130, NavX=268, NavGap=41;
-    static int FirstDot(Settings s){return Math.Max(0,Math.Min(s.index-2,s.items.Count-5));}
-    static float DotX(int count,int i){return NavX+(i-(count-1)*.5f)*11;}
+    const float Pad=GlassCard.Padding, FooterY=WidgetKit.Footer;
     public int Hit(Settings s,float x,float y,float zoom){
         if(x<0||y<0||x>=W||y>=H)return -1;
         float half=Math.Max(16,14/zoom);
         if(Math.Abs(y-33)<=half && Math.Abs(x-255)<=half)return 1;
         if(Math.Abs(y-33)<=half && Math.Abs(x-298)<=half)return 2;
-        if(s.items.Count>1 && Math.Abs(y-FooterY)<=half){
-            int count=Math.Min(5,s.items.Count);
-            for(int i=0;i<count;i++)
-                if(Math.Abs(x-DotX(count,i))<=5.5f)return 10+FirstDot(s)+i;
-            if(Math.Abs(x-(NavX-NavGap))<=half)return 4;
-            if(Math.Abs(x-(NavX+NavGap))<=half)return 5;
-        }
+        int page=Pager.Hit(s.items.Count,s.index,x,y,zoom);
+        if(page>=0)return page;
         return y>=55 && y<118?3:0;
-    }
-    void Pages(Graphics g,Settings s,bool hover){
-        if(s.items.Count<2)return;
-        int count=Math.Min(5,s.items.Count),first=FirstDot(s);
-        for(int i=0;i<count;i++){
-            bool on=first+i==s.index;
-            float radius=on?3:2.35f;
-            using(var b=new SolidBrush(Ink(on?248:hover?165:123)))
-                g.FillEllipse(b,DotX(count,i)-radius,FooterY-radius,2*radius,2*radius);
-        }
-        if(!hover)return;
-        using(var pen=new Pen(Ink(229),1.65f)){
-            pen.StartCap=pen.EndCap=LineCap.Round;pen.LineJoin=LineJoin.Round;
-            foreach(int dir in new[]{-1,1}){
-                float x=NavX+dir*NavGap;
-                g.DrawLines(pen,new[]{new PointF(x-dir*2,FooterY-4),new PointF(x+dir*2,FooterY),new PointF(x-dir*2,FooterY+4)});
-            }
-        }
     }
     void Tools(Graphics g){
         using(var b=new SolidBrush(Ink(39)))using(var p=new Pen(Ink(248),1.8f)){
@@ -85,7 +63,10 @@ sealed class Face:GlassCard {
             float left=x+i*advance;
             var bounds=Rectangle.FromLTRB(Px(P+left),Px(P+top),Px(P+left+advance),Px(P+bottom));
             if(cells!=null && Char.IsDigit(value[i]))cells[bounds]=value[i];
-            Text(g,value[i].ToString(),font,left-3,y,advance+6,255,true);
+            if(value[i]=='~'){
+                // Right-align the lighter prefix within its non-rolling cell.
+                Text(g,"~",Fonts.Get(font.Size*.65f,0),left+advance*.21f,y,advance,211,true);
+            }else Text(g,value[i].ToString(),font,left-3,y,advance+6,255,true);
         }
     }
     void Digits(Graphics g,Countdown c,long now,Dictionary<Rectangle,char> cells,bool secondsOnly){
@@ -100,9 +81,11 @@ sealed class Face:GlassCard {
             if(cells!=null){daySlots=Math.Max(daySlots,count);count=daySlots;}
             float advance=Math.Min(37.5f,151f/count);
             var font=Fonts.Get(advance/.655f,2);
-            float width=advance*count;
-            Field(g,number,font,20+advance*(count-number.Length),87,advance,cells,false);
-            Text(g,days==1?"day":"days",Fonts.Get(count>4?19:23,0),26+width,87+(font.Size-22)*.335f,66,187);
+            // Trim unused room beside the smaller prefix, preserving digit slots.
+            float inset=approx?advance*.37f:0;
+            float width=advance*count-inset;
+            Field(g,number,font,Pad-3-inset+advance*(count-number.Length),87,advance,cells,false);
+            Text(g,days==1?"day":"days",Fonts.Get(count>4?19:23,1),26+width,87+(font.Size-22)*.335f,70,210);
             return;
         }
         long v=c.Seconds(now);
@@ -137,8 +120,7 @@ sealed class Face:GlassCard {
         using(var g=Graphics.FromImage(dest)){
             g.Clear(Color.Transparent);Setup(g);
             if(c==null){
-                Text(g,"Your countdown",Fonts.Get(17,1),Pad,28,209,255);
-                Text(g,"Add event",Fonts.Get(32,2),Pad,86,292,255);
+                WidgetKit.Empty(g,this,"Your countdown","Add event");
                 return;
             }
             string note=c.note;
@@ -147,15 +129,18 @@ sealed class Face:GlassCard {
                 note=status+(String.IsNullOrEmpty(note)?"":"  ·  "+note);
             }
             float titleWidth=hover?210:290;
-            Text(g,c.title,Fonts.Get(17,1),Pad-1,String.IsNullOrEmpty(note)?32:27,titleWidth,253);
-            Text(g,note,Fonts.Get(12.5f,0),Pad-.5f,45,Math.Min(225,titleWidth),185);
+            var title=Fonts.Get(WidgetKit.Title,WidgetKit.Strong);
+            float cy=String.IsNullOrEmpty(note)?32:27;
+            if(Titles!=null && cells!=null)Titles.Draw(g,c.title,title,Ink(WidgetKit.Primary),new RectangleF(Pad-1,cy-14,titleWidth,28));
+            else Text(g,c.title,title,Pad-1,cy,titleWidth,WidgetKit.Primary);
+            Text(g,note,Fonts.Get(WidgetKit.Body,WidgetKit.Regular),Pad-.5f,45,Math.Min(225,titleWidth),185);
             Digits(g,c,now,cells,false);
             float limit=multiple?209:313;
             if(!String.IsNullOrEmpty(c.kind)){
                 using(var p=Shape(Pad,FooterY-8,53,16,6))using(var b=new SolidBrush(Ink(Contrast.BadgeFill)))g.FillPath(b,p);
                 Text(g,"APPROX",Fonts.Get(9,1),Pad,FooterY,53,Contrast.BadgeInk,true);
-                Text(g,c.DateLabel(),Fonts.Get(12,0),82,FooterY,limit-82,203);
-            }else Text(g,c.DateLabel(),Fonts.Get(12,0),Pad,FooterY,limit-Pad,203);
+                Text(g,c.DateLabel(),Fonts.Get(WidgetKit.Caption,WidgetKit.Regular),82,FooterY,limit-82,WidgetKit.Secondary);
+            }else Text(g,c.DateLabel(),Fonts.Get(WidgetKit.Caption,WidgetKit.Regular),Pad,FooterY,limit-Pad,WidgetKit.Secondary);
         }
     }
     public void Draw(Settings s,long now,bool hover){
@@ -166,7 +151,7 @@ sealed class Face:GlassCard {
         using(var g=Graphics.FromImage(Chrome)){
             g.Clear(Color.Transparent);Setup(g);
             if(hover)Tools(g);
-            Pages(g,s,hover);
+            Pager.Draw(g,this,s.items.Count,s.index,Reveal<0?(hover?1:0):Reveal,PagerFocus);
         }
         Compose(false);
     }

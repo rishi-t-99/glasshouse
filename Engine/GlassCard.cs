@@ -11,7 +11,10 @@ namespace Glasshouse.Rendering {
 
 
 public class GlassCard : IDisposable {
-    public const int P=10;
+    // Shared logical dimensions. P reserves space outside the card for both shadows.
+    public const int P=10,Padding=23,Corner=31;
+    public int ZoomPercent {get;private set;}
+    public int Revision {get;private set;}
     public readonly int Width,Height;
     readonly float radius;
     public readonly float Scale;
@@ -21,7 +24,7 @@ public class GlassCard : IDisposable {
     bool light;
     public int GlassPasses { get { return lens.Passes; } }
     public string Renderer { get { return lens.Renderer; } }
-    public GlassCard(TypeKit fonts,float scale,int width,int height,float corner=31){
+    public GlassCard(TypeKit fonts,float scale,int width,int height,float corner=Corner){
         if(width<32 || height<32 || !(scale>0) || corner<=0 || corner>Math.Min(width,height)/2f)throw new ArgumentOutOfRangeException("geometry");
         Width=width;Height=height;radius=corner;
         Fonts=fonts;Scale=scale;
@@ -60,6 +63,12 @@ public class GlassCard : IDisposable {
     public void RenderGlass(Frost frost,Rectangle monitor,Point origin,Color accent,GlassStyle style,bool animate=false){
         lens.Paint(Back,frost,monitor,origin,style,accent,animate);
         light=lens.Light;
+        ZoomPercent=style.Percent;
+        Revision++;
+    }
+    public double GlassLimit(RectangleF bounds){
+        int x0=Px(P+bounds.Left),x1=Px(P+bounds.Right),y0=Px(P+bounds.Top),y1=Px(P+bounds.Bottom);
+        return lens.GlassLimit(x0,y0,x1,y1);
     }
     public int Px(float value){return (int)Math.Round(value*Scale);}
     public int PageWidth {get{return Px(Width);}}

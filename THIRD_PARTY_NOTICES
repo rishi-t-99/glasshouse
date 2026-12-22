@@ -1,0 +1,32 @@
+Glasshouse third-party notices
+
+Source identification only
+Each Iconify page below displays Simple Icons, CC0 1.0 (CC0-1.0).
+https://creativecommons.org/publicdomain/zero/1.0/
+SVG paths from https://github.com/iconify/icon-sets/blob/master/json/simple-icons.json
+PNG alpha masks were rendered locally from those paths at 96 px.
+Spotify | CC0 1.0 | https://icon-sets.iconify.design/simple-icons/spotify/
+Apple Music | CC0 1.0 | https://icon-sets.iconify.design/simple-icons/applemusic/
+YouTube Music | CC0 1.0 | https://icon-sets.iconify.design/simple-icons/youtubemusic/
+YouTube | CC0 1.0 | https://icon-sets.iconify.design/simple-icons/youtube/
+VLC media player | CC0 1.0 | https://icon-sets.iconify.design/simple-icons/vlcmediaplayer/
+Google Chrome | CC0 1.0 | https://icon-sets.iconify.design/simple-icons/googlechrome/
+Firefox | CC0 1.0 | https://icon-sets.iconify.design/simple-icons/firefox/
+Microsoft Edge | CC0 1.0 | https://icon-sets.iconify.design/simple-icons/microsoftedge/
+Brave | CC0 1.0 | https://icon-sets.iconify.design/simple-icons/brave/
+
+CC0 describes the collection. It does not grant trademark rights or
+override rights in individual logos. See the Simple Icons disclaimer
+https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md
+Trademarks belong to their respective owners. Glasshouse is not affiliated
+with or endorsed by those owners.
+
+Fallback line art
+Lucide music, music-2, play, globe and folder (adapted to GDI+)
+Lucide contributors, ISC, and Feather authors, MIT. Full notices in
+Music/Lucide-LICENSE.txt and embedded as Lucide-LICENSE.txt.
+
+Typography
+Inter, SIL Open Font License 1.1. See Engine/Fonts/OFL.txt, embedded as OFL.txt.
+All remaining controls and the Glasshouse application mark are separate
+from the source marks above.

@@ -24,7 +24,7 @@ sealed partial class Widget {
     long sampleStart,slideStart,slideTicks,slideSteps;
     static double Clock {get{return Stopwatch.GetTimestamp()*(1000.0/Stopwatch.Frequency);}}
     readonly FrostFill fill=new FrostFill();
-    bool Moving {get{return pages.Active||rolling||fading||fill.Active||(face!=null && face.Adapting);}}
+    bool Moving {get{return revealing||titles.Moving||pages.Active||rolling||fading||fill.Active||(face!=null && face.Adapting);}}
 
     Bitmap LayerBitmap(){return new Bitmap(face.Frame.Width,face.Frame.Height,PixelFormat.Format32bppPArgb);}
     static void CopyLayer(Graphics g,Bitmap layer){
@@ -80,7 +80,7 @@ sealed partial class Widget {
         fading=false;
     }
     void DrawBackground(Graphics g,double ms,bool stationary=false){
-        float scale=stationary?1:1-.015f*(float)pages.Press(ms);
+        float scale=stationary?1:pages.GlassZoom(ms);
         if(scale<1){
             if(pressedGlass==null)pressedGlass=LayerBitmap();
             face.PressGlass(pressedGlass,scale);
@@ -162,7 +162,7 @@ sealed partial class Widget {
     void DrawPages(Graphics g,double ms){
         var save=g.Save();
         try{
-            face.ClipPages(g,hover,1-.015f*(float)pages.Press(ms));
+            face.ClipPages(g,hover,pages.GlassZoom(ms));
             if(strip==null)strip=new PagePixels(face.Frame.Size);
             if(pageSource==null)pageSource=PageAt;
             strip.DrawSlide(g,pages,ms,face.PageWidth,pageSource);
@@ -225,7 +225,9 @@ sealed partial class Widget {
             if(item==null || !item.detail || item.Left(Countdown.Now)==0)Release(ref oldDigits);
         }
         if(fading && ms-fadeStart>=FadeMs){fading=false;Release(ref oldGlass);}
-        if(pages.Active && pages.Finished(ms)){pages.Reset();ClearPages();FreeSlide();}
+        bool finished=pages.Active && pages.Finished(ms);
+        if(finished){pages.Reset();ClearPages();FreeSlide();titleAt=ms;}
+        if(revealing || titles.Moving || finished){DrawCard(Countdown.Now);patch=false;}
         Present(ms,patch);
         if(testing){
             if(slideStart!=0){

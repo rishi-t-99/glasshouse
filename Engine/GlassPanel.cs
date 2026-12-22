@@ -17,11 +17,10 @@ public abstract class GlassPanel : Form {
     readonly Frost frost;
     readonly DisplayFrames frames;
     readonly FrostFill fill=new FrostFill();
-    protected void StartFill(bool light){
-        if(showing && surface!=null && Desktop.Animations){
-            opening.Stop();
-            fill.Begin(surface.Pixels,light);
-        }else fill.Stop();
+    internal bool Frosting {get{return fill.Active;}}
+    public void ApplyAppearance(GlassStyle next){
+        style=next;
+        RefreshWallpaper();
     }
     readonly Stopwatch opening=new Stopwatch();
     readonly int logicalHeight;
@@ -152,6 +151,10 @@ public abstract class GlassPanel : Form {
                 if(lens==null)lens=new Lens(background.Size,ScaleFactor,logicalWidth,logicalHeight,radius,true);
                 var tint=new GlassStyle(style.Light,Math.Max(72,style.Level),100,style.Auto);
                 lens.Paint(background,frost,bounds,Location,tint,Accent,showing && Desktop.Animations);
+                if(surface!=null){
+                    fill.Observe(surface.Pixels,style,lens.Light,showing && Desktop.Animations);
+                    if(fill.Active)opening.Stop();
+                }
                 InkChanged();
                 if(lens.Changing)frames.Request();
             }
@@ -236,7 +239,11 @@ public sealed class MenuEntry {
 }
 
 public sealed class GlassMenu : GlassPanel,IMessageFilter {
-    const int PanelWidth=224,Row=28,Gap=11,Inset=6;
+    const int Row=28,Gap=11,Inset=6;
+    readonly int PanelWidth;
+    static int MenuWidth(List<MenuEntry> menu){
+        return menu.Exists(item=>!item.Separator && item.Title.Length>24)?248:224;
+    }
     readonly List<MenuEntry> items;
     int selected=-1,pressed=-1;
     bool dismissed,watching;
@@ -249,7 +256,8 @@ public sealed class GlassMenu : GlassPanel,IMessageFilter {
         return h;
     }
     public GlassMenu(List<MenuEntry> menu,TypeKit type,Frost map,float scale,GlassStyle appearance,Color accent)
-        :base(type,map,scale,appearance,accent,PanelWidth,MenuHeight(menu),17){
+        :base(type,map,scale,appearance,accent,MenuWidth(menu),MenuHeight(menu),17){
+        PanelWidth=MenuWidth(menu);
         items=menu;Text=Application.ProductName+" menu";AccessibleRole=AccessibleRole.MenuPopup;
     }
     public void PositionAt(Point anchor,Rectangle work){PlaceBy(anchor,work,false);}

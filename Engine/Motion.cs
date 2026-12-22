@@ -57,7 +57,7 @@ public sealed class DisplayFrames {
 // Logical pages are unwrapped. At the ends of the list only page lookup wraps,
 // so reversing direction or clicking past the last event cannot jump the track.
 public sealed class PageMotion {
-    public const double Duration=500;
+    public const double Duration=550;
     readonly double width;
     public PageMotion(double pageWidth){
         if(pageWidth<=0)throw new ArgumentOutOfRangeException("pageWidth");
@@ -72,18 +72,25 @@ public sealed class PageMotion {
     // One continuous trajectory. The first arc accelerates gradually and meets
     // the rebound at zero velocity. The two extrema are in logical pixels,
     // independent of how many events a burst of clicks traverses.
+    public static float Spring(float phase){
+        // Normalized trajectory for a short reveal that can reverse in place.
+        return (float)Travel(phase,8.0/336);
+    }
+    static double Travel(double t,double peak){
+        if(t<.72){
+            double x=t/.72;
+            return (1+peak)*x*x*(1.15+x*(1.7-1.85*x));
+        }
+        return 1+peak*(t<.89?1-1.15*Smooth((t-.72)/.17):-.15*(1-Smooth((t-.89)/.11)));
+    }
     public double At(double ms){
         if(!Active)return Target;
         double t=Phase(ms),delta=Target-origin;
-        double sign=Math.Sign(delta);
-        if(t<.72){
-            double x=t/.72,u=1-x;
-            double travel=x*x*(1.15+x*(1.7-1.85*x));
-            return origin+(delta+sign*8/width)*travel+tangent*t*u*u*u;
-        }
-        double recoil=t<.89?8-9.2*Smooth((t-.72)/.17):-1.2*(1-Smooth((t-.89)/.11));
-        return Target+sign*recoil/width;
+        double u=Math.Max(0,1-t/.72);
+        return origin+(delta==0?0:delta*Travel(t,8/(width*Math.Abs(delta))))+tangent*t*u*u*u;
     }
+    public float Zoom(double ms){return 1-.04f*(float)Press(ms);}
+    public float GlassZoom(double ms){return 1-.015f*(float)Press(ms);}
     public double Press(double ms){
         if(!Active)return 0;
         double t=Phase(ms);

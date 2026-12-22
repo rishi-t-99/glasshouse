@@ -68,6 +68,19 @@ sealed partial class Widget {
             test.Choices.Write(scratch);
             var reloaded=Preferences.Read(scratch,state.@lock,state.top);
             VerifyMotion(reloaded.Style.Auto && reloaded.Limit==90 && reloaded.Reduced && !reloaded.Snap && reloaded.Normal,"reload");
+            test.HandleKey(Keys.Control|Keys.Tab);
+            test.HandleKey(Keys.Tab);test.HandleKey(Keys.Right);
+            VerifyMotion(test.Choices.Manual,"manual follow");
+            test.HandleKey(Keys.Tab);test.HandleKey(Keys.Space);
+            VerifyMotion(test.Choices.ShowLabel,"opt in to label lookup");
+            test.HandleKey(Keys.Tab);test.HandleKey(Keys.Right);
+            VerifyMotion(test.Choices.Marquee==1,"hover only");
+            test.HandleKey(Keys.Tab);test.HandleKey(Keys.Tab);test.HandleKey(Keys.Space);
+            VerifyMotion(test.Choices.HideEmpty,"hide empty music");
+            test.Choices.Write(scratch);
+            reloaded=Preferences.Read(scratch,state.@lock,state.top);
+            VerifyMotion(reloaded.HideEmpty && reloaded.Manual && reloaded.ShowLabel && reloaded.Marquee==1,"widget choices reload");
+            using(var b=test.Snapshot())b.Save("widget-settings.png",ImageFormat.Png);
             test.HandleKey(Keys.Escape);
             PreviewPreferences(savedPrefs);
         }
@@ -77,10 +90,10 @@ sealed partial class Widget {
         if(!testing)return;
         var work=Screen.FromControl(this).WorkingArea;
         MakeMenu();
-        VerifyMotion(commands.Count==13 && commands[4].Title=="Settings..." && commands[12].Title=="Quit Glasshouse","menu command list");
+        VerifyMotion(commands.Count==15 && commands[4].Title=="Settings..." && commands[13].Title=="Music" && commands[14].Title=="Quit Glasshouse","menu command list");
         bool called=false;
         commands[0].Invoke=delegate{called=true;};
-        commands[11].Enabled=false;
+        commands[12].Enabled=false;
         using(var popup=new GlassMenu(commands,fonts,frost,face.Scale,glassStyle,Face.Accent(state.Current()))){
             foreach(var x in new[]{work.Left,work.Right-1})foreach(var y in new[]{work.Top,work.Bottom-1}){
                 popup.PositionAt(new Point(x,y),work);
@@ -91,9 +104,11 @@ sealed partial class Widget {
             VerifyMotion(popup.Visible,"popup stays open after fade");
             // A real mouse move can select a row during the opening animation.
             popup.HandleKey(Keys.Home);popup.HandleKey(Keys.Up);
-            VerifyMotion(popup.Selected==12,"wrap from first to last");
+            VerifyMotion(popup.Selected==14,"wrap from first to last");
             popup.HandleKey(Keys.Up);
-            VerifyMotion(popup.Selected==9,"wrap and skip unavailable startup option");
+            VerifyMotion(popup.Selected==13,"music entry");
+            popup.HandleKey(Keys.Up);
+            VerifyMotion(popup.Selected==10,"wrap and skip unavailable startup option");
             popup.HandleKey(Keys.Home);
             for(int i=0;i<3;i++)popup.HandleKey(Keys.Down);
             VerifyMotion(popup.Selected==4,"skip separator");

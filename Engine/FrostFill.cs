@@ -15,6 +15,15 @@ public sealed class FrostFill {
     float[] crest;
     int w,h;
     bool light;
+    int mode=-1;
+    // The first presentation establishes a baseline. Wallpaper changes in Auto
+    // continue to use the lens's adaptive transition, not a new fill per crop.
+    public void Observe(Bitmap previous,GlassStyle style,bool resolvedLight,bool animate){
+        int next=style.Auto?0:style.Light?1:2;
+        if(!animate)Stop();
+        else if(mode>=0 && mode!=next && previous!=null)Begin(previous,resolvedLight);
+        mode=next;
+    }
     public bool Active {get{return prior!=null;}}
     public void Stop(){watch.Reset();prior=row=null;crest=null;}
     public void Begin(Bitmap frame,bool toLight){

@@ -24,7 +24,7 @@ public struct GlassStyle {
 }
 
 sealed class Lens {
-    const float Corner=31, Band=11;
+    const float Corner=GlassCard.Corner, Band=11;
     readonly Size size;
     readonly float panelWidth,panelHeight,corner;
     readonly bool panel;
@@ -170,7 +170,11 @@ sealed class Lens {
     internal static bool Resolve(bool? current,float value){
         return value>=(current.HasValue?(current.Value?110:146):128);
     }
+    bool wasAuto;
     void Choose(GlassStyle style,float mean,bool animate){
+        // Resolve the target before the shared frost compositor takes the frame.
+        if(style.Auto!=wasAuto)animate=false;
+        wasAuto=style.Auto;
         bool next=style.Auto?Resolve(target,mean):style.Light;
         double now=System.Diagnostics.Stopwatch.GetTimestamp()*1000.0/System.Diagnostics.Stopwatch.Frequency;
         if(!animate || !target.HasValue || !style.Auto){
@@ -244,6 +248,32 @@ sealed class Lens {
         Write(back);
     }
 
+    // Read the finished pixels already in memory, including tint, grain and rim.
+    // Return the luminance least favourable to the current foreground polarity.
+    static readonly double[] lightness=LightTable();
+    static double[] LightTable(){
+        var table=new double[256];
+        for(int i=0;i<256;i++){
+            double s=i/255.0;
+            table[i]=s<=.04045?s/12.92:Math.Pow((s+.055)/1.055,2.4);
+        }
+        return table;
+    }
+    public double GlassLimit(int x0,int y0,int x1,int y1){
+        bool light=Light;
+        double limit=light?1:0;
+        x0=Math.Max(0,x0);x1=Math.Min(size.Width,x1);
+        y0=Math.Max(0,y0);y1=Math.Min(size.Height,y1);
+        for(int y=y0;y<y1;y++){
+            int end=(y*size.Width+x1)*4;
+            for(int i=(y*size.Width+x0)*4;i<end;i+=4){
+                double l=.2126*lightness[pixels[i+2]]+.7152*lightness[pixels[i+1]]+.0722*lightness[pixels[i]];
+                if(light?l<limit:l>limit)limit=l;
+            }
+        }
+        return limit;
+    }
+
     // Scan final glass, including grain and highlight, across the whole text
     // area. Use one tint for the card so the text never gets a patchy backing.
     public int SafetyTint {get;private set;}
@@ -312,33 +342,50 @@ sealed class Lens {
     }
     // Only the silhouette, lighting and shadow move. The Direct2D sample for
     // each physical desktop coordinate and the grain stay fixed throughout.
+    int[] pressIndex;
+    float[] pressFraction;
     public void Press(Bitmap dest,float zoom){
         int w=size.Width,h=size.Height;
         float factor=1/zoom-1;
         int margin=(int)Math.Ceiling((GlassCard.P+Band+4)*scale);
         int cornerEnd=Math.Min(w/2,(int)Math.Ceiling((GlassCard.P+Math.Max(corner,Band)+4)*scale));
+        if(pressIndex==null){pressIndex=new int[w];pressFraction=new float[w];}
+        for(int x=0;x<w;x++){
+            float sx=x+(x+.5f-w*.5f)*factor;
+            pressIndex[x]=(int)Math.Floor(sx);
+            pressFraction[x]=sx-pressIndex[x];
+        }
+        int combined=256-SafetyTint,offset=(Light?255*SafetyTint:0)+128;
         for(int y=0;y<h;y++){
             float sy=y+(y+.5f-h*.5f)*factor;
             int iy=(int)Math.Floor(sy);
+            if(iy<0 || iy>=h-1){Array.Clear(pixels,y*w*4,w*4);continue;}
             float fy=sy-iy;
+            int c=down[iy],d=down[iy+1],last=-1;
+            Rim straight=new Rim();
             for(int x=0;x<w;x++){
                 if(y>=margin && y<h-margin && x==cornerEnd)x=w-cornerEnd;
                 int j=y*w+x,i=j*4;
-                float sx=x+(x+.5f-w*.5f)*factor;
-                int ix=(int)Math.Floor(sx);
-                if(ix<0||ix>=w-1||iy<0||iy>=h-1){
+                int ix=pressIndex[x];
+                if(ix<0||ix>=w-1){
                     pixels[i]=pixels[i+1]=pixels[i+2]=pixels[i+3]=0;continue;
                 }
-                int a=across[ix],b=across[ix+1],c=down[iy],d=down[iy+1];
-                float fx=sx-ix;
-                var e=Rim.Mix(Rim.Mix(mask[c+a],mask[c+b],fx),Rim.Mix(mask[d+a],mask[d+b],fx),fy);
+                int a=across[ix],b=across[ix+1];
+                float fx=pressFraction[x];
+                // The straight section shares one profile. Only the grain and
+                // wallpaper vary across it. Corners still use bilinear sampling.
+                Rim e;
+                if(a==b){
+                    if(a!=last){straight=Rim.Mix(mask[c+a],mask[d+a],fy);last=a;}
+                    e=straight;
+                }else if(c==d)e=Rim.Mix(mask[c+a],mask[c+b],fx);
+                else e=Rim.Mix(Rim.Mix(mask[c+a],mask[c+b],fx),Rim.Mix(mask[d+a],mask[d+b],fx),fy);
                 float lift=e.lift+grains[j]/32f*e.gain;
                 pixels[i]=Channel(fixedColour[i]*e.gain+lift);
                 pixels[i+1]=Channel(fixedColour[i+1]*e.gain+lift);
                 pixels[i+2]=Channel(fixedColour[i+2]*e.gain+lift);
                 pixels[i+3]=Channel(e.alpha);
                 if(SafetyTint>0 && pixels[i+3]==255){
-                    int combined=256-SafetyTint,offset=(Light?255*SafetyTint:0)+128;
                     for(int channel=i;channel<i+3;channel++)pixels[channel]=(byte)((pixels[channel]*combined+offset)>>8);
                 }
             }

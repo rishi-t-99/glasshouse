@@ -10,19 +10,19 @@ static class Verify {
         if(!pass)throw new InvalidOperationException(check);
     }
     static void Slide(){
-        Require(PageMotion.Duration==500,"Duration");
+        Require(PageMotion.Duration==550,"Duration");
         foreach(int width in new[]{180,336,540}){
             var next=new PageMotion(width);
             var previous=new PageMotion(width);
             next.Step(1,0);previous.Step(-1,0);
-            for(int i=1;i<=500;i++){
+            for(int i=1;i<=550;i++){
                 Require(Math.Abs(next.At(i)+previous.At(i))<1e-7,"mirrored slide");
-                if(i<=360)Require(next.At(i)>next.At(i-1),"continuous slide");
+                if(i<=396)Require(next.At(i)>next.At(i-1),"continuous slide");
             }
-            Require(Math.Abs((next.At(360)-1)*width-8)<.0001,"overshoot");
-            Require(Math.Abs((next.At(445)-1)*width+1.2)<.0001,"recoil");
-            Require(next.Finished(500) && next.At(500)==1 && next.Press(500)==0,"settling");
-            Require(Math.Abs(next.Press(105)-1)<.0001,"compression");
+            Require(Math.Abs((next.At(396)-1)*width-8)<.0001,"overshoot");
+            Require(Math.Abs((next.At(489.5)-1)*width+1.2)<.0001,"recoil");
+            Require(next.Finished(550) && next.At(550)==1 && next.Press(550)==0,"settling");
+            Require(Math.Abs(next.Press(115.5)-1)<.0001,"compression");
             double position=next.At(211),velocity=(position-next.At(210.99))*100;
             next.Step(-1,211);
             Require(next.At(211)==position && Math.Abs((next.At(211.01)-position)*100-velocity)<.0001,"retargeting");
@@ -48,13 +48,27 @@ static class Verify {
             if(System.IO.Directory.Exists(root))System.IO.Directory.Delete(root,true);
         }
     }
-    [STAThread] static void Main(){
+    [STAThread] static void Main(string[] args){
         Profiles();
         Desktop.SetProcessDpiAwarenessContext(new IntPtr(-4));
         System.Windows.Forms.Application.EnableVisualStyles();
         System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
+        if(args.Length==1 && args[0]=="--music-benchmark"){Widget.MeasureMusic();return;}
+        if(args.Length==1 && args[0]=="--empty-idle"){Widget.MeasureEmpty();return;}
+        if(args.Length==1 && args[0]=="--panels"){
+            using(var fonts=new TypeKit())
+            using(var w=new Widget(Settings.Sample(),new Store(System.IO.Path.Combine(Environment.CurrentDirectory,"mock","test.json")),fonts,true)){
+                w.Show();System.Windows.Forms.Application.DoEvents();
+                w.CheckGlassControls();w.CheckMenu();
+                w.CheckMusicBinding();w.Close();
+            }
+            Console.WriteLine("Settings, keyboard, persisted options and glass menus passed.");
+            return;
+        }
         Slide();
         using(var fonts=new TypeKit()){
+            CardComparisons.Capture(fonts);
+            MusicChecks.Run(fonts);
             Tests.CompareFrames(fonts);
             Tests.CheckGlass(fonts);
             ContrastTests.Run(fonts);
@@ -67,7 +81,7 @@ static class Verify {
                 card.Draw(sample,Countdown.Now,false);
                 var motion=new PageMotion(Face.W);
                 motion.Step(1,0);
-                for(int i=0;i<=500;i+=5){
+                for(int i=0;i<=550;i+=5){
                     card.PressGlass(panel,1-.015f*(float)motion.Press(i));
                     using(var g=Graphics.FromImage(panel))
                         strip.DrawSlide(g,motion,i,card.PageWidth,delegate{return card.Content;});
@@ -78,6 +92,6 @@ static class Verify {
             }
         }
         Preview.Make();
-        Console.WriteLine("Profile compatibility, 500 ms motion, layer rendering, partial redraws, cached glass and contrast passed.");
+        Console.WriteLine("Profile compatibility, 550 ms motion, layer rendering, partial redraws, cached glass and contrast passed.");
     }
 }
