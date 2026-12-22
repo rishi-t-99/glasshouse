@@ -65,6 +65,11 @@ namespace Glasshouse.Music {
     sealed partial class MusicWindow {
         internal bool synthetic;
         internal int presentations;
+        internal void AnimateForMeasurement(){
+            // The hosted Windows desktop usually disables system animations.
+            // Override only this synthetic form after collecting idle metrics.
+            if(synthetic)animate=true;
+        }
         internal void Simulate(bool playing,string name){
             var image=new Bitmap(192,192);
             using(var g=Graphics.FromImage(image))g.Clear(playing?Color.RoyalBlue:Color.Orange);
@@ -76,6 +81,7 @@ namespace Glasshouse.Music {
 
 sealed partial class Widget {
     internal static void MeasureMusic(){
+        WindowsSession.Probe();
         var sample=Settings.Sample();
         sample.Current().detail=true;sample.Current().target=Countdown.Now+Countdown.Day;
         using(var type=new TypeKit())
@@ -108,11 +114,16 @@ sealed partial class Widget {
                     case 2:begin();break;
                     case 3:
                         report("Synthetic paused");
-                        if(!Desktop.Animations){Console.WriteLine("Motion disabled");host.Close();break;}
+                        Console.WriteLine("System motion {0}, monitor {1} Hz, cap {2}. Enabling animation in test form only.",
+                            Desktop.Animations,DragClock.Rate(System.Windows.Forms.Screen.FromControl(music)),Desktop.Limit);
+                        music.AnimateForMeasurement();
                         begin();timer.Interval=500;music.Simulate(false,"Track 1");break;
                     default:
                         if(phase<14)music.Simulate(false,"Track "+phase);
-                        else{report("Continuous skips");timer.Stop();music.Dispose();host.Close();}
+                        else{
+                            report("Continuous skips");
+                            timer.Stop();music.Dispose();host.Close();
+                        }
                         break;
                 }
             };

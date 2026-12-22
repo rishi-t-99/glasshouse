@@ -57,6 +57,16 @@ namespace Glasshouse.Music {
             };
             return result.Task;
         }
+#if MUSIC_CHECKS
+        internal static void Probe(){
+            try{
+                var request=Complete(Manager.RequestAsync());
+                if(!request.Wait(5000)){Console.WriteLine("Media session service timed out");return;}
+                var result=request.Result;
+                Console.WriteLine("Media session manager ready: {0}",result!=null);
+            }catch(AggregateException ex){Console.WriteLine("Media service error: "+ex.GetBaseException().Message);}
+        }
+#endif
         public async void Start(){
             try{
                 var result=await Complete(Manager.RequestAsync());
@@ -146,9 +156,13 @@ namespace Glasshouse.Music {
                 var props=await Complete(session.TryGetMediaPropertiesAsync());
                 if(token!=version)return;
                 if(props==null){track(new Track(),1);return;}
-                var art=await Thumbnail(props.Thumbnail);
+                var title=props.Title;
+                var artist=props.Artist;
+                IRandomAccessStreamReference thumbnail=null;
+                Try(delegate{thumbnail=props.Thumbnail;});
+                var art=await Thumbnail(thumbnail);
                 if(token!=version){if(art!=null)art.Dispose();return;}
-                track(new Track(props.Title,props.Artist,art),clock.ElapsedMilliseconds<skipUntil?skip:1);
+                track(new Track(title,artist,art),clock.ElapsedMilliseconds<skipUntil?skip:1);
                 skipUntil=0;
             }catch(Exception ex){
                 Debug.WriteLine(ex);
@@ -183,7 +197,7 @@ namespace Glasshouse.Music {
         }
         public async void Command(int button,double fraction){
             var target=session;
-            if(disposed || target==null)return;
+            if(disposed || target==null || inactive)return;
             try{
                 bool ok;
                 if(button==3 && state.Seek)ok=await Complete(target.TryChangePlaybackPositionAsync(state.Ticks(fraction)));
