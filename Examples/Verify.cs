@@ -55,6 +55,7 @@ static class Verify {
         System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
         Slide();
         using(var fonts=new TypeKit()){
+            MusicChecks.Run(fonts);
             Tests.CompareFrames(fonts);
             Tests.CheckGlass(fonts);
             ContrastTests.Run(fonts);

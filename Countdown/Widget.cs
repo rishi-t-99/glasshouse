@@ -71,6 +71,7 @@ sealed partial class Widget:Form {
         wallpaper=new WallpaperWatcher(this,frost,delegate{
             if(closing)return;
             Rebuild(true);
+            RefreshCompanion();
             foreach(var panel in new GlassPanel[]{options,editor,menu})
                 if(panel!=null && !panel.IsDisposed)panel.RefreshWallpaper();
         });
@@ -112,6 +113,7 @@ sealed partial class Widget:Form {
     }
     protected override void OnShown(EventArgs e){
         base.OnShown(e);Desktop.Layer(Handle,state.top,prefs.Normal);
+        if(!testing)RestoreCompanion();
     }
     static float FitScale(float dpi,float zoom,Rectangle work){
         return Math.Min(dpi*zoom,Math.Min(work.Width/(float)Face.W,work.Height/(float)Face.H));
@@ -154,6 +156,7 @@ sealed partial class Widget:Form {
         // Check the actual source even if no WM_SETTINGCHANGE ever arrived.
         bool changed=frost.Reload(false);
         if(changed || Location!=glassAt)Rebuild(changed);
+        if(changed)RefreshCompanion();
     }
     protected override void WndProc(ref Message m){
         if(ready&&!closing){
@@ -285,6 +288,7 @@ sealed partial class Widget:Form {
         state.@lock=prefs.Locked;state.top=prefs.Top;
         if(layer)Desktop.Layer(Handle,state.top,prefs.Normal);
         ChangeGlass(prefs.Style);
+        RefreshCompanion();
     }
     bool Startup(out bool available){
         available=true;
@@ -312,9 +316,11 @@ sealed partial class Widget:Form {
         var screen=Screen.FromControl(this);
         float dpi=Math.Min(monitorScale,Math.Min(screen.WorkingArea.Width/400f,screen.WorkingArea.Height/498f));
         using(options=new GlassOptions(initial,dpi,PreviewPreferences,fonts,frost,Face.Accent(state.Current()),available)){
+            options.ExtraLabel="Music";options.ExtraEnabled=companion!=null;
             options.ShowNear(Bounds,screen.WorkingArea);
             if(options.ShowDialog()==DialogResult.OK){
                 PreviewPreferences(options.Choices);
+                SetMusic(options.ExtraEnabled);
                 if(available && initial.Startup!=prefs.Startup){
                     try{SetStartup(prefs.Startup);}
                     catch(Exception e){prefs.Startup=initial.Startup;MessageBox.Show(e.Message,"Startup setting");}
@@ -366,6 +372,7 @@ sealed partial class Widget:Form {
     void Layer(bool top,bool normal=false){
         prefs.Top=state.top=top;prefs.Normal=normal;
         Desktop.Layer(Handle,top,normal);
+        RefreshCompanion();
         if(!testing){SavePreferences();Save();}
         Rebuild();
     }
@@ -379,7 +386,7 @@ sealed partial class Widget:Form {
         }
         commands.Add(new MenuEntry());
         Item("Settings...",CustomizeGlass);
-        Item("Lock position",delegate{prefs.Locked=state.@lock=!state.@lock;Save();},state.@lock);
+        Item("Lock position",delegate{prefs.Locked=state.@lock=!state.@lock;RefreshCompanion();Save();},state.@lock);
         Item("Normal",delegate{Layer(false,true);},prefs.Normal);
         Item("Desktop only",delegate{Layer(false);},!state.top&&!prefs.Normal);
         Item("Always on top",delegate{Layer(true);},state.top);
@@ -392,10 +399,12 @@ sealed partial class Widget:Form {
             catch(Exception e){MessageBox.Show(e.Message,"Startup setting");}
         },on);
         commands[commands.Count-1].Enabled=canEditStartup;
+        Item("Music",delegate{SetMusic(companion==null);},companion!=null);
         Item("Quit Glasshouse",Close);
     }
     protected override void OnFormClosed(FormClosedEventArgs e){
         closing=true;ready=false;
+        if(companion!=null)companion.Dispose();
         wallpaper.Dispose();
         if(dragClock!=null)dragClock.Dispose();
         alarm.Dispose();DisposeMotion();

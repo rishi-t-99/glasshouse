@@ -1,0 +1,26 @@
+name: Music stage 1 checks
+on:
+  push:
+    branches: [music-stage-1]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch this commit
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          gh repo clone "$env:GITHUB_REPOSITORY" . -- --single-branch --branch "$env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE) { throw 'Checkout failed' }
+          git checkout --detach "$env:GITHUB_SHA"
+          if ($LASTEXITCODE) { throw 'Commit missing' }
+      - name: Build and run offscreen checks
+        shell: powershell
+        run: |
+          .\build.ps1
+          .\Examples\verify.ps1
