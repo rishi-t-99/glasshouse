@@ -6,7 +6,7 @@ using System.Windows.Forms;
 using Glasshouse.Rendering;
 
 namespace Glasshouse.Music {
-    sealed class MusicWindow : Form,IDesktopWidget {
+    sealed partial class MusicWindow : Form,IDesktopWidget {
         readonly TypeKit fonts;
         readonly Frost frost;
         readonly Action settings,hide;
@@ -35,7 +35,10 @@ namespace Glasshouse.Music {
             Text="Glasshouse Music";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;
             AutoScaleMode=AutoScaleMode.None;StartPosition=FormStartPosition.Manual;
             frames=new DisplayFrames(this,delegate{PaintFrame(false);});
-            second.Tick+=delegate{SampleProgress(false);};
+            second.Tick+=delegate{
+                second.Stop();
+                SampleProgress(false);
+            };
         }
         protected override bool ShowWithoutActivation {get{return true;}}
         protected override CreateParams CreateParams {
@@ -49,6 +52,9 @@ namespace Glasshouse.Music {
         protected override void OnShown(EventArgs e){
             base.OnShown(e);
             RefreshView(prefs);
+            #if MUSIC_CHECKS
+            if(synthetic)return;
+#endif
             source=new WindowsSession(ChangeTrack,UpdateState);
             source.Start();
         }
@@ -106,13 +112,19 @@ namespace Glasshouse.Music {
             bool controls=state.Previous!=next.Previous || state.Next!=next.Next || state.Toggle!=next.Toggle || state.Seek!=next.Seek;
             if(changed){morphFrom=morph;morphAt=Now;}
             state=next;
-            second.Enabled=next.Playing && next.Duration>0;
-            if(changed || !second.Enabled || Now-lastSample>=1000)SampleProgress(changed);
+            SampleProgress(changed);
             if(changed || controls)PaintFrame(false);
         }
         void SampleProgress(bool force){
             double now=Now;
-            if(!force && now-lastSample<995)return;
+            if(!force && now-lastSample<1000){
+                if(!second.Enabled && (state.Playing || Math.Abs(state.Fraction-to)>.000001)){
+                    second.Interval=Math.Max(1,(int)Math.Ceiling(1000-now+lastSample));second.Start();
+                }
+                return;
+            }
+            second.Stop();
+            if(state.Playing && state.Duration>0){second.Interval=1000;second.Start();}
             lastSample=now;
             double value=state.Fraction;
             if(Math.Abs(value-to)<.000001)return;
@@ -138,6 +150,9 @@ namespace Glasshouse.Music {
                 g.DrawImageUnscaled(card.Frame,0,0);
             }
             surface.Show(Handle,origin);
+#if MUSIC_CHECKS
+            presentations++;
+#endif
             if(Location!=origin || Size!=surface.Pixels.Size)UpdateBounds();
             if(content.Sliding || scroll || card.Adapting || t<1 || phase<1)frames.Request();
         }
@@ -190,7 +205,7 @@ namespace Glasshouse.Music {
         }
         protected override void OnMouseCaptureChanged(EventArgs e){
             base.OnMouseCaptureChanged(e);
-            if(!Capture)EndDrag();
+            if(!Capture && drag!=null)EndDrag();
         }
         protected override void OnMouseUp(MouseEventArgs e){
             base.OnMouseUp(e);

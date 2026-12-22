@@ -59,3 +59,64 @@ static class MusicChecks {
         Console.WriteLine("Music checks passed for {0} combinations.",count);
     }
 }
+
+// Only compiled into the verification harness. No real sessions or profile.
+namespace Glasshouse.Music {
+    sealed partial class MusicWindow {
+        internal bool synthetic;
+        internal int presentations;
+        internal void Simulate(bool playing,string name){
+            var image=new Bitmap(192,192);
+            using(var g=Graphics.FromImage(image))g.Clear(playing?Color.RoyalBlue:Color.Orange);
+            UpdateState(new Playback{Duration=180,Position=30,Playing=playing,Toggle=true,Next=true,Previous=true});
+            ChangeTrack(new Track(name,"Test artist",image),1);
+        }
+    }
+}
+
+sealed partial class Widget {
+    internal static void MeasureMusic(){
+        var sample=Settings.Sample();
+        sample.Current().detail=true;sample.Current().target=Countdown.Now+Countdown.Day;
+        using(var type=new TypeKit())
+        using(var host=new Widget(sample,new Store("unused.json"),type,true))
+        using(var music=new MusicWindow(type,host.frost,delegate{},delegate{},delegate{}){synthetic=true})
+        using(var timer=new System.Windows.Forms.Timer{Interval=1500})
+        using(var process=System.Diagnostics.Process.GetCurrentProcess()){
+            int phase=0,frames=0;
+            var watch=new System.Diagnostics.Stopwatch();
+            TimeSpan cpu=TimeSpan.Zero;
+            Action begin=delegate{
+                process.Refresh();cpu=process.TotalProcessorTime;
+                frames=music.presentations;watch.Restart();timer.Interval=10000;
+            };
+            Action<string> report=delegate(string label){
+                double elapsed=watch.Elapsed.TotalSeconds;
+                process.Refresh();
+                Console.WriteLine("{0} with live countdown | {1:F3}% of one core | {2:F2} MiB private | {3:F1} Music frames/s",
+                    label,(process.TotalProcessorTime-cpu).TotalSeconds*100/elapsed,
+                    process.PrivateMemorySize64/1048576.0,(music.presentations-frames)/elapsed);
+            };
+            host.Shown+=delegate{
+                music.Open(new Point(host.Left,host.Bottom),host.prefs);
+                music.Simulate(true,"Playing");timer.Start();
+            };
+            timer.Tick+=delegate{
+                switch(phase++){
+                    case 0:begin();break;
+                    case 1:report("Synthetic playing");music.Simulate(false,"Playing");timer.Interval=1250;break;
+                    case 2:begin();break;
+                    case 3:
+                        report("Synthetic paused");
+                        if(!Desktop.Animations){Console.WriteLine("Motion disabled");host.Close();break;}
+                        begin();timer.Interval=500;music.Simulate(false,"Track 1");break;
+                    default:
+                        if(phase<14)music.Simulate(false,"Track "+phase);
+                        else{report("Continuous skips");timer.Stop();music.Dispose();host.Close();}
+                        break;
+                }
+            };
+            System.Windows.Forms.Application.Run(host);
+        }
+    }
+}

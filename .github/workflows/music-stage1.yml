@@ -24,3 +24,4 @@ jobs:
         run: |
           .\build.ps1
           .\Examples\verify.ps1
+          .\Examples\verify.ps1 -MusicBenchmark
