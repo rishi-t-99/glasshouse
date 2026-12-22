@@ -1,29 +1,28 @@
 <div align="center">
 
-<img src="assets/Glasshouse.png" alt="Glasshouse Icon" width="96" />
+<img src="assets/Glasshouse.png" alt="Glasshouse icon" width="96" />
 
 # Glasshouse
 
 **Lightweight, offline, adaptive glass desktop widgets for Windows 11.**
 
-The first widget is a countdown that automatically adapts its tint, blur, and contrast to the wallpaper behind it—compiled into a single native executable with zero external runtime dependencies.
+Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur and contrast to match. It currently includes a countdown and a music widget, both built on one shared glass engine and shipped as a single small executable.
 
 <p>
-  <img alt="Platform" src="[https://img.shields.io/badge/platform-Windows%2011%20x64-0078D6?style=flat-square&logo=windows11&logoColor=white](https://img.shields.io/badge/platform-Windows%2011%20x64-0078D6?style=flat-square&logo=windows11&logoColor=white)" />
-  <img alt="Language" src="[https://img.shields.io/badge/C%23-99.4%25-239120?style=flat-square&logo=csharp&logoColor=white](https://img.shields.io/badge/C%23-99.4%25-239120?style=flat-square&logo=csharp&logoColor=white)" />
-  <img alt="Download Size" src="[https://img.shields.io/badge/size-~1.14%20MB-blueviolet?style=flat-square](https://img.shields.io/badge/size-~1.14%20MB-blueviolet?style=flat-square)" />
-  <img alt="RAM Usage" src="[https://img.shields.io/badge/RAM-~38--43%20MB-success?style=flat-square](https://img.shields.io/badge/RAM-~38--43%20MB-success?style=flat-square)" />
-  <img alt="Dependencies" src="[https://img.shields.io/badge/dependencies-none-lightgrey?style=flat-square](https://img.shields.io/badge/dependencies-none-lightgrey?style=flat-square)" />
-  <a href="LICENSE.md"><img alt="License" src="[https://img.shields.io/badge/license-MIT-blue?style=flat-square](https://img.shields.io/badge/license-MIT-blue?style=flat-square)" /></a>
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2011%20x64-0078D6?style=flat-square&logo=windows11&logoColor=white" />
+  <img alt="Language" src="https://img.shields.io/github/languages/top/rishi-t-99/glasshouse?style=flat-square" />
+  <img alt="Download size" src="https://img.shields.io/badge/size-~1.2%20MB-blueviolet?style=flat-square" />
+  <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-none-lightgrey?style=flat-square" />
+  <a href="LICENSE.md"><img alt="License" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" /></a>
 </p>
 
 <p>
-  <a href="[https://github.com/rishi-t-99/glasshouse/releases/latest](https://github.com/rishi-t-99/glasshouse/releases/latest)">
-    <img alt="Download Glasshouse.exe" src="[https://img.shields.io/badge/Download-Glasshouse.exe%20(1.14%20MB)-0078D6?style=for-the-badge&logo=github](https://img.shields.io/badge/Download-Glasshouse.exe%20(1.14%20MB)-0078D6?style=for-the-badge&logo=github)" />
+  <a href="https://github.com/rishi-t-99/glasshouse/releases/latest">
+    <img alt="Download Glasshouse.exe" src="https://img.shields.io/badge/Download-Glasshouse.exe-0078D6?style=for-the-badge&logo=github" />
   </a>
 </p>
 
-[Features](#features) · [Screenshots](#screenshots) · [Build & Run](#build-and-run) · [Usage](#usage) · [Testing](#testing)
+[Widgets](#widgets) · [Screenshots](#screenshots) · [Build and run](#build-and-run) · [Usage](#usage) · [Privacy](#privacy) · [Known limitations](#known-limitations)
 
 </div>
 
@@ -31,57 +30,75 @@ The first widget is a countdown that automatically adapts its tint, blur, and co
 
 ## Status
 
-> **Work in progress** — Glasshouse is actively being developed, though updates may be a bit slow right now while I'm in the middle of exams. Planned additions include a **clock**, a **music player**, and a **search bar** to replace Windows Search.
+> **Early version.** Glasshouse is in active development, though updates may be slow while I'm busy with exams. Planned: a clock widget, a widget manager and a search bar.
+>
+> Built with extensive help from ChatGPT (OpenAI), which wrote most of the code. Design direction and testing are by [rishi-t-99](https://github.com/rishi-t-99).
 
 ---
 
-## Features
+## Widgets
 
-- **Adaptive Glass Engine** — Dynamically samples and responds to your desktop wallpaper with configurable **Auto / Light / Dark** appearance, tint, and blur sliders.
-- **Exact & Approximate Countdowns** — Switch between live `DAYS / HOURS / MINUTES / SECONDS` and approximate day views (`~947 days`) with a single click.
-- **Multi-Event Paging** — Hover to add a new countdown or cycle smoothly between saved events with animated pagination dots.
-- **Customizable Controls** — Right-click anywhere on the widget to tune appearance, widget scale (`Small` / `Medium` / `Large`, `75%–150%`), motion, and window behaviour.
-- **Offline & Ultra-Lightweight** — Embeds the icon, `Inter` font, and rendering engine into a single ~1.14 MB executable. No cloud sync, no Electron/CEF bloat, and no package restore required.
+### Countdown
+- Multiple countdowns with exact or approximate dates (`~947 days`).
+- Day view and live view (`DAYS / HOURS / MINUTES / SECONDS`) with rolling digits.
+- Hover to add a countdown or move between events, with animated pagination dots.
 
-## Performance & Footprint
+### Music
+- Shows and controls what's playing through Windows media controls, including Spotify, browsers and other apps that report to Windows.
+- Album art, progress bar, previous, play/pause and next, with the accent colour taken from the cover.
+- Several players at once: each gets its own page, and the widget slides to whichever started playing (or stay manual).
+- A small monochrome icon shows the source app, and its name appears when you hover the icon.
+- Long titles scroll automatically.
+- Optional record label lookup, off by default (see [Privacy](#privacy)).
+- A quiet "Nothing playing" state, with an optional setting to hide the widget when idle.
+
+### Shared engine
+- **Adaptive glass:** samples your wallpaper and switches between light and dark glass automatically, or set Auto, Light or Dark yourself.
+- **Settings:** glass tint and blur, size (Small, Medium, Large, or 75% to 150%), motion (match your display's refresh rate, or cap the frame rate), startup, position lock and window layering.
+- **Snapping:** drag to snap to the top centre or screen corners. Hold Shift to bypass it.
+- Smooth spring animations, tuned for high refresh rate displays.
+
+## Performance
 
 | Metric | Value |
 | :--- | :--- |
-| **Download size** | ~1.14 MB |
-| **Installed size** | ~1.15 MB |
-| **Estimated RAM usage** | 38–43 MB |
-| **External dependencies** | None on Windows 11 x64 |
+| Download size | about 1.2 MB |
+| Idle CPU | about 0% |
+| RAM | roughly 30 to 50 MB in Task Manager on my PC |
+| External dependencies | None on Windows 11 x64 |
+
+Measured on one machine, so your numbers may differ.
 
 ---
 
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshots/prev.gif" alt="Sliding digit animation and adaptive glass preview" width="420" />
+  <img src="assets/screenshots/prev.gif" alt="Glasshouse preview: sliding animation and adaptive glass" width="420" />
 </p>
 
 <details>
-<summary>More screenshots (Desktop, Light/Dark modes, Settings)</summary>
+<summary>More screenshots</summary>
 
 <p align="center">
-  <img src="assets/screenshots/desktop.jpg" alt="Glasshouse desktop widget in Light Mode" width="100%" />
+  <img src="assets/screenshots/desktop.jpg" alt="Glasshouse widgets on the desktop" width="100%" />
 </p>
 
 | Approximate (Light) | Approximate (Dark) | Settings |
 | :---: | :---: | :---: |
-| <img src="assets/screenshots/light.png" alt="Approximate countdown light mode" width="240" /> | <img src="assets/screenshots/dark.png" alt="Approximate countdown dark mode" width="240" /> | <img src="assets/screenshots/settings.jpg" alt="Glasshouse Settings panel" width="240" /> |
+| <img src="assets/screenshots/light.png" alt="Approximate countdown, light mode" width="240" /> | <img src="assets/screenshots/dark.png" alt="Approximate countdown, dark mode" width="240" /> | <img src="assets/screenshots/settings.jpg" alt="Glasshouse settings" width="240" /> |
 
 </details>
 
 ---
 
-## Build and Run
+## Build and run
 
 ### Requirements
-- **Windows 11 (x64)**
-- **PowerShell** (see `requirements.txt` for the native Windows components used)
+- Windows 11 (x64)
+- PowerShell
 
-### From Source
+### From source
 
 Open PowerShell in the repository root and run:
 
@@ -90,7 +107,7 @@ Open PowerShell in the repository root and run:
 .\Glasshouse.exe
 ```
 
-The build script compiles and embeds the app icon, `Inter` font, and `Glasshouse.Rendering` engine into a single standalone `Glasshouse.exe`. No package restore or third-party SDK install is needed.
+The build script compiles the app and embeds the icon, the Inter font and the rendering engine into a single executable. No package restore or third party SDK is needed.
 
 ---
 
@@ -98,17 +115,35 @@ The build script compiles and embeds the app icon, `Inter` font, and `Glasshouse
 
 | Action | Result |
 | :--- | :--- |
-| **Left-click** | Toggle between exact time and approximate days |
-| **Hover** | Reveal controls to add a countdown or navigate between events |
-| **Right-click** | Open Settings (glass tint/blur, size, motion, and window behaviour) |
+| **Left-click** (Countdown) | Toggle between exact time and approximate days |
+| **Hover** | Reveal controls to add a countdown or move between pages |
+| **Hover the source icon** (Music) | Show the name of the playing app |
+| **Right-click** | Open the menu and Settings |
 
-For full details on settings, local data locations, and diagnostics, see [`docs/guide.md`](docs/guide.md).
+For settings, data locations and diagnostics, see [`docs/guide.md`](docs/guide.md).
+
+---
+
+## Privacy
+
+- Glasshouse works fully offline, with no account or telemetry.
+- The only network feature is the optional **record label** lookup in the Music widget. It's off by default. When you turn it on, the album and artist of the playing track are sent to [MusicBrainz](https://musicbrainz.org/). Results are kept in memory only, and no listening history is saved to disk.
+
+---
+
+## Known limitations
+
+- The glass samples your static wallpaper. It doesn't show windows or animated wallpapers behind it.
+- Windows 11 x64 only. Windows 10 is untested.
+- The executable is unsigned, so Windows SmartScreen may warn on first run.
+- Music source detection has been tested with Spotify. Other players (Chrome, Firefox, Edge, VLC, Apple Music) have so far been tested only in simulation.
+- Multiple monitors have not been tested on real hardware.
 
 ---
 
 ## Testing
 
-To run offscreen verification checks using generated events and backgrounds:
+To run offscreen verification checks with generated events and backgrounds:
 
 ```powershell
 .\Examples\verify.ps1
@@ -116,8 +151,10 @@ To run offscreen verification checks using generated events and backgrounds:
 
 ---
 
-## Credits & License
+## Credits and license
 
-- **License:** Released under the [MIT License](LICENSE.md).
-- **Typography:** [Inter](https://rsms.me/inter/) is bundled under the [SIL Open Font License](Engine/Fonts/OFL.txt).
+- **License:** [MIT](LICENSE.md).
+- **Typography:** [Inter](https://rsms.me/inter/), bundled under the [SIL Open Font License](Engine/Fonts/OFL.txt).
+- **Icons:** source app icons come from [Simple Icons](https://simpleicons.org/) (CC0), and generic icons from [Lucide](https://lucide.dev/). The app icon was made with an online generator using Material Symbols (Apache 2.0). See `THIRD_PARTY_NOTICES` for the full list.
+- **Trademarks:** Spotify, Apple Music, YouTube, VLC and browser names and logos belong to their owners. Glasshouse is not affiliated with or endorsed by them.
 - **Author:** [rishi-t-99](https://github.com/rishi-t-99)
