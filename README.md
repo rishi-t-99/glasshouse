@@ -78,7 +78,6 @@ Measured on one machine, so your numbers may differ.
 </p>
 
 <details>
-<summary>More screenshots</summary>
 
 <p align="center">
   <img src="assets/screenshots/desktop.jpg" alt="Glasshouse widgets on the desktop" width="100%" />
