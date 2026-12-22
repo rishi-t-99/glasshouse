@@ -77,8 +77,6 @@ Measured on one machine, so your numbers may differ.
   <img src="assets/screenshots/prev.gif" alt="Glasshouse preview: sliding animation and adaptive glass" width="420" />
 </p>
 
-<details>
-
 <p align="center">
   <img src="assets/screenshots/desktop.jpg" alt="Glasshouse widgets on the desktop" width="100%" />
 </p>
@@ -86,8 +84,6 @@ Measured on one machine, so your numbers may differ.
 | Approximate (Light) | Approximate (Dark) | Settings |
 | :---: | :---: | :---: |
 | <img src="assets/screenshots/light.png" alt="Approximate countdown, light mode" width="240" /> | <img src="assets/screenshots/dark.png" alt="Approximate countdown, dark mode" width="240" /> | <img src="assets/screenshots/settings.jpg" alt="Glasshouse settings" width="240" /> |
-
-</details>
 
 ---
 
