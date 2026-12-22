@@ -6,24 +6,20 @@
 
 **Lightweight, offline, adaptive glass desktop widgets for Windows 11.**
 
-The first widget is a countdown that automatically adapts its tint, blur, and contrast to the wallpaper behind it—compiled into a single native executable with zero external runtime dependencies.
+Keep a countdown and your current track on the desktop. Both widgets run in one Windows app and share the same wallpaper cache, glass renderer and settings.
 
 <p>
-  <img alt="Platform" src="[https://img.shields.io/badge/platform-Windows%2011%20x64-0078D6?style=flat-square&logo=windows11&logoColor=white](https://img.shields.io/badge/platform-Windows%2011%20x64-0078D6?style=flat-square&logo=windows11&logoColor=white)" />
-  <img alt="Language" src="[https://img.shields.io/badge/C%23-99.4%25-239120?style=flat-square&logo=csharp&logoColor=white](https://img.shields.io/badge/C%23-99.4%25-239120?style=flat-square&logo=csharp&logoColor=white)" />
-  <img alt="Download Size" src="[https://img.shields.io/badge/size-~1.14%20MB-blueviolet?style=flat-square](https://img.shields.io/badge/size-~1.14%20MB-blueviolet?style=flat-square)" />
-  <img alt="RAM Usage" src="[https://img.shields.io/badge/RAM-~38--43%20MB-success?style=flat-square](https://img.shields.io/badge/RAM-~38--43%20MB-success?style=flat-square)" />
-  <img alt="Dependencies" src="[https://img.shields.io/badge/dependencies-none-lightgrey?style=flat-square](https://img.shields.io/badge/dependencies-none-lightgrey?style=flat-square)" />
-  <a href="LICENSE.md"><img alt="License" src="[https://img.shields.io/badge/license-MIT-blue?style=flat-square](https://img.shields.io/badge/license-MIT-blue?style=flat-square)" /></a>
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2011%20x64-0078D6?style=flat-square&logo=windows11&logoColor=white" />
+  <a href="LICENSE.md"><img alt="License" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" /></a>
 </p>
 
 <p>
-  <a href="[https://github.com/rishi-t-99/glasshouse/releases/latest](https://github.com/rishi-t-99/glasshouse/releases/latest)">
-    <img alt="Download Glasshouse.exe" src="[https://img.shields.io/badge/Download-Glasshouse.exe%20(1.14%20MB)-0078D6?style=for-the-badge&logo=github](https://img.shields.io/badge/Download-Glasshouse.exe%20(1.14%20MB)-0078D6?style=for-the-badge&logo=github)" />
+  <a href="https://github.com/rishi-t-99/glasshouse/releases/latest">
+    <img alt="Download the latest release" src="https://img.shields.io/badge/Download-Latest%20release-0078D6?style=for-the-badge&logo=github" />
   </a>
 </p>
 
-[Features](#features) · [Screenshots](#screenshots) · [Build & Run](#build-and-run) · [Usage](#usage) · [Testing](#testing)
+[Music](#music) · [Features](#features) · [Screenshots](#screenshots) · [Build & Run](#build-and-run) · [Usage](#usage) · [Testing](#testing)
 
 </div>
 
@@ -31,9 +27,20 @@ The first widget is a countdown that automatically adapts its tint, blur, and co
 
 ## Status
 
-> **Work in progress** — Glasshouse is actively being developed, though updates may be a bit slow right now while I'm in the middle of exams. Planned additions include a **clock**, a **music player**, and a **search bar** to replace Windows Search.
+> **Work in progress** — Glasshouse is actively being developed, though updates may be a bit slow right now while I'm in the middle of exams. Planned additions include a **clock**, **local music playback**, and a **search bar** to replace Windows Search.
 
 ---
+
+## Music
+
+Turn on **Music** from the Glasshouse tray menu or choose **Settings → Behaviour → Music → Apply**. It starts off. The card follows the current Windows media session, including Spotify desktop and browsers that publish media controls. Glasshouse needs no account or network connection.
+
+- Hover or focus the card to reveal transport controls. Click the progress bar to seek. Players decide which commands and timeline information are available.
+- Press Space to play or pause, use Left and Right for previous and next, or use Tab and Enter to select a button.
+- Drag the artwork or text to move the card. Hold Shift to bypass snapping. Right-click for settings or to hide Music.
+- Appearance, scale, frame rate, reduced motion and window behaviour apply to both cards. Music saves only its visibility and position in `music-v1.txt` alongside the existing profile. Album art stays in memory.
+
+With no active session the card shows **Nothing playing**. If a player does not publish a session, Glasshouse cannot display or control it. This stage does not play files or connect to the Spotify Web API.
 
 ## Features
 
@@ -41,18 +48,7 @@ The first widget is a countdown that automatically adapts its tint, blur, and co
 - **Exact & Approximate Countdowns** — Switch between live `DAYS / HOURS / MINUTES / SECONDS` and approximate day views (`~947 days`) with a single click.
 - **Multi-Event Paging** — Hover to add a new countdown or cycle smoothly between saved events with animated pagination dots.
 - **Customizable Controls** — Right-click anywhere on the widget to tune appearance, widget scale (`Small` / `Medium` / `Large`, `75%–150%`), motion, and window behaviour.
-- **Offline & Ultra-Lightweight** — Embeds the icon, `Inter` font, and rendering engine into a single ~1.14 MB executable. No cloud sync, no Electron/CEF bloat, and no package restore required.
-
-## Performance & Footprint
-
-| Metric | Value |
-| :--- | :--- |
-| **Download size** | ~1.14 MB |
-| **Installed size** | ~1.15 MB |
-| **Estimated RAM usage** | 38–43 MB |
-| **External dependencies** | None on Windows 11 x64 |
-
----
+- **Offline & Ultra-Lightweight** — Embeds the icon, `Inter` font, and rendering engine into a single executable. No cloud sync, no Electron/CEF bloat, and no package restore required.
 
 ## Screenshots
 
@@ -77,9 +73,11 @@ The first widget is a countdown that automatically adapts its tint, blur, and co
 
 ## Build and Run
 
+Build this branch to try Music. The latest published release may contain only the countdown.
+
 ### Requirements
 - **Windows 11 (x64)**
-- **PowerShell** (see `requirements.txt` for the native Windows components used)
+- **64-bit PowerShell** (see `requirements.txt` for the native Windows components used)
 
 ### From Source
 
@@ -116,7 +114,14 @@ To run offscreen verification checks using generated events and backgrounds:
 
 ---
 
+The offscreen suite includes Small, Medium and Large at light, dark and automatic settings on two backgrounds with bright and dark covers. It also checks missing art, seek bounds, rapid reversals and reduced motion.
+
+Run `./Examples/verify.ps1 -MusicBenchmark` in an interactive Windows session to open a sample live countdown and a simulated media session in one test process. Keep the pointer off both widgets. The console reports CPU as a percentage of one core, private MiB and Music presentation rate for playing, paused and repeated skips. This measures the rendering path with synthetic events. Check real player integration separately by switching between a browser and Spotify desktop, pausing, seeking and closing both.
+
 ## Credits & License
+
+- AI assisted with the Music widget, tests and documentation.
+- Music uses the Windows media session API and .NET Framework components included with Windows 11. The transport buttons and missing-art symbol are drawn in code. No icon pack or additional library is bundled.
 
 - **License:** Released under the [MIT License](LICENSE.md).
 - **Typography:** [Inter](https://rsms.me/inter/) is bundled under the [SIL Open Font License](Engine/Fonts/OFL.txt).

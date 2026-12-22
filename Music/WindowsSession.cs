@@ -45,7 +45,7 @@ namespace Glasshouse.Music {
         }
         public async void Start(){
             try{
-                var result=await Manager.RequestAsync();
+                var result=await Manager.RequestAsync().AsTask();
                 if(disposed || result==null)return;
                 manager=result;
                 manager.CurrentSessionChanged+=CurrentChanged;
@@ -129,7 +129,7 @@ namespace Glasshouse.Music {
             int token=++version;
             if(session==null || inactive){track(new Track(),1);return;}
             try{
-                var props=await session.TryGetMediaPropertiesAsync();
+                var props=await session.TryGetMediaPropertiesAsync().AsTask();
                 if(token!=version)return;
                 if(props==null){track(new Track(),1);return;}
                 var art=await Thumbnail(props.Thumbnail);
@@ -144,7 +144,7 @@ namespace Glasshouse.Music {
         static async Task<Bitmap> Thumbnail(IRandomAccessStreamReference reference){
             if(reference==null)return null;
             try{
-                using(var source=await reference.OpenReadAsync()){
+                using(var source=await reference.OpenReadAsync().AsTask()){
                     if(source.Size==0 || source.Size>8388608)return null;
                     using(var stream=source.AsStreamForRead())
                     using(var copy=new MemoryStream()){
@@ -169,15 +169,15 @@ namespace Glasshouse.Music {
             if(disposed || target==null)return;
             try{
                 bool ok;
-                if(button==3 && state.Seek)ok=await target.TryChangePlaybackPositionAsync(state.Ticks(fraction));
+                if(button==3 && state.Seek)ok=await target.TryChangePlaybackPositionAsync(state.Ticks(fraction)).AsTask();
                 else if(button==1 && state.Toggle){
-                    if(canToggle)ok=await target.TryTogglePlayPauseAsync();
-                    else if(state.Playing)ok=await target.TryPauseAsync();
-                    else ok=await target.TryPlayAsync();
+                    if(canToggle)ok=await target.TryTogglePlayPauseAsync().AsTask();
+                    else if(state.Playing)ok=await target.TryPauseAsync().AsTask();
+                    else ok=await target.TryPlayAsync().AsTask();
                 }else if((button==0 && state.Previous)||(button==2 && state.Next)){
                     skip=button-1;skipUntil=clock.ElapsedMilliseconds+3000;
-                    if(button==0)ok=await target.TrySkipPreviousAsync();
-                    else ok=await target.TrySkipNextAsync();
+                    if(button==0)ok=await target.TrySkipPreviousAsync().AsTask();
+                    else ok=await target.TrySkipNextAsync().AsTask();
                 }else return;
                 if(!disposed && target==session && !ok){skipUntil=0;ReadState();}
             }catch(Exception ex){Debug.WriteLine(ex);}

@@ -6,7 +6,7 @@ foreach ($name in 'Foundation','Media','Storage') {
     if (!(Test-Path -LiteralPath $file)) { throw "Missing $file. Use x64 PowerShell on Windows 11." }
     "/reference:$file"
 }
-foreach ($name in 'System.Runtime','System.Runtime.InteropServices.WindowsRuntime','System.Runtime.WindowsRuntime','System.IO','System.Threading.Tasks') {
+foreach ($name in 'System.Runtime','System.Runtime.InteropServices.WindowsRuntime','System.Runtime.WindowsRuntime','System.IO','System.Threading.Tasks','System.Threading') {
     $gac = "$env:windir\Microsoft.NET\assembly\GAC_MSIL\$name"
     $file = Get-ChildItem -Path "$gac\*\$name.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
     if (!$file) { $file = Get-Item -LiteralPath "$env:windir\Microsoft.NET\Framework64\v4.0.30319\$name.dll" }
