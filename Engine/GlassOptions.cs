@@ -40,10 +40,12 @@ public sealed class GlassOptions : GlassPanel {
     const int Appearance=0,Motion=1,Behaviour=2,Auto=3,Day=4,Night=5,Tint=6,
         Small=7,Medium=8,Large=9,Zoom=10,Match=11,Sixty=12,Thirty=13,Custom=14,
         Minus=15,Number=16,Plus=17,Reduce=18,Startup=19,Lock=20,Snap=21,Normal=22,Desk=23,TopLayer=24,
-        Reset=25,Cancel=26,Apply=27,Exit=28;
+        Reset=25,Cancel=26,Apply=27,Exit=28,Extra=29;
+    public string ExtraLabel {get;set;}
+    public bool ExtraEnabled {get;set;}
     readonly Timer pending=new Timer{Interval=32};
     readonly Action<Preferences> preview;
-    readonly RectangleF[] areas=new RectangleF[29];
+    readonly RectangleF[] areas=new RectangleF[30];
     readonly bool startupAvailable;
     Preferences value;
     int tab,hot=-1,pressed=-1,focused=Tint;
@@ -89,6 +91,7 @@ public sealed class GlassOptions : GlassPanel {
         }else{
             for(int i=Startup;i<=Snap;i++)areas[i]=new RectangleF(20,106+(i-Startup)*58,340,55);
             Group(Normal,3,322);
+            areas[Extra]=new RectangleF(20,358,340,53);
         }
         areas[Reset]=new RectangleF(16,426,116,35);
         areas[Cancel]=new RectangleF(178,426,86,35);
@@ -157,7 +160,8 @@ public sealed class GlassOptions : GlassPanel {
             Hairline(g,21,285,359);
             Line(g,"Window position",294);
             Segment(g,Normal,value.Top?TopLayer:value.Normal?Normal:Desk,"Normal","Desktop only","Always on top");
-            Hint(g,value.Top?"Keep the widget above other windows.":value.Normal?"Allow other windows to cover the widget.":"Keep the widget behind other windows.",369);
+            if(ExtraLabel!=null)Toggle(g,Extra,ExtraLabel,"Show this widget on the desktop.",ExtraEnabled);
+            else Hint(g,value.Top?"Keep the widget above other windows.":value.Normal?"Allow other windows to cover the widget.":"Keep the widget behind other windows.",369);
         }
         Hairline(g,21,413,359);
         Button(g,Reset,"Reset defaults");Button(g,Cancel,"Cancel");Button(g,Apply,"Apply");
@@ -204,7 +208,7 @@ public sealed class GlassOptions : GlassPanel {
         Label(g,low,new RectangleF(21,y+9,110,22),12,Ink(180));
         Label(g,high,new RectangleF(245,y+9,114,22),12,Ink(180),false,StringAlignment.Far);
     }
-    bool EnabledAt(int i){return !areas[i].IsEmpty && (i!=Startup||startupAvailable);}
+    bool EnabledAt(int i){return (i!=Extra || ExtraLabel!=null) && !areas[i].IsEmpty && (i!=Startup||startupAvailable);}
     int Hit(Point point){
         var p=Local(point);
         for(int i=0;i<areas.Length;i++)if(EnabledAt(i)&&areas[i].Contains(p))return i;
@@ -260,6 +264,7 @@ public sealed class GlassOptions : GlassPanel {
         if(i>=Small && i<=Large)value.Style=new GlassStyle(Value.Light,Value.Level,i==Small?75:i==Large?150:100,Value.Auto);
         if(i>=Match && i<=Custom){value.RateMode=i-Match;if(i==Custom && !keyboard)focused=Number;}
         if(i==Minus||i==Plus)value.Custom=Math.Max(10,Math.Min(500,value.Custom+(i==Plus?1:-1)));
+        if(i==Extra)ExtraEnabled=!ExtraEnabled;
         if(i==Reduce)value.Reduced=!value.Reduced;
         if(i==Lock)value.Locked=!value.Locked;
         if(i==Snap)value.Snap=!value.Snap;

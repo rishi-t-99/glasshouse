@@ -48,13 +48,15 @@ static class Verify {
             if(System.IO.Directory.Exists(root))System.IO.Directory.Delete(root,true);
         }
     }
-    [STAThread] static void Main(){
+    [STAThread] static void Main(string[] args){
         Profiles();
         Desktop.SetProcessDpiAwarenessContext(new IntPtr(-4));
         System.Windows.Forms.Application.EnableVisualStyles();
         System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
+        if(args.Length==1 && args[0]=="--music-benchmark"){Widget.MeasureMusic();return;}
         Slide();
         using(var fonts=new TypeKit()){
+            MusicChecks.Run(fonts);
             Tests.CompareFrames(fonts);
             Tests.CheckGlass(fonts);
             ContrastTests.Run(fonts);

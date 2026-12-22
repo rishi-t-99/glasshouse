@@ -77,7 +77,7 @@ sealed partial class Widget {
         if(!testing)return;
         var work=Screen.FromControl(this).WorkingArea;
         MakeMenu();
-        VerifyMotion(commands.Count==13 && commands[4].Title=="Settings..." && commands[12].Title=="Quit Glasshouse","menu command list");
+        VerifyMotion(commands.Count==14 && commands[4].Title=="Settings..." && commands[12].Title=="Music" && commands[13].Title=="Quit Glasshouse","menu command list");
         bool called=false;
         commands[0].Invoke=delegate{called=true;};
         commands[11].Enabled=false;
@@ -91,7 +91,9 @@ sealed partial class Widget {
             VerifyMotion(popup.Visible,"popup stays open after fade");
             // A real mouse move can select a row during the opening animation.
             popup.HandleKey(Keys.Home);popup.HandleKey(Keys.Up);
-            VerifyMotion(popup.Selected==12,"wrap from first to last");
+            VerifyMotion(popup.Selected==13,"wrap from first to last");
+            popup.HandleKey(Keys.Up);
+            VerifyMotion(popup.Selected==12,"music entry");
             popup.HandleKey(Keys.Up);
             VerifyMotion(popup.Selected==9,"wrap and skip unavailable startup option");
             popup.HandleKey(Keys.Home);
