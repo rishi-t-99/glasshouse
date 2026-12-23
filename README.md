@@ -32,8 +32,6 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 
 > **Early version.** Glasshouse is in active development, though updates may be slow while I'm busy with exams. Planned: a clock widget, a widget manager and a search bar.
 >
-> Built with extensive help from ChatGPT (OpenAI), which wrote most of the code. Design direction and testing are by [rishi-t-99](https://github.com/rishi-t-99).
-
 ---
 
 ## Widgets
