@@ -13,7 +13,7 @@ namespace Glasshouse.Rendering {
             using(var pen=new Pen(Color.FromArgb(175,ink),1.5f))g.DrawPath(pen,path);
         }
         public static StringFormat Line(){
-            return new StringFormat(StringFormat.GenericTypographic){FormatFlags=StringFormatFlags.NoWrap,
+            return new StringFormat(StringFormat.GenericTypographic){Alignment=StringAlignment.Near,FormatFlags=StringFormatFlags.NoWrap,
                 Trimming=StringTrimming.EllipsisCharacter,LineAlignment=StringAlignment.Center};
         }
         public static void Empty(Graphics g,GlassCard card,string heading,string action){
