@@ -22,7 +22,9 @@ public abstract class GlassPanel : Form {
         style=next;
         RefreshWallpaper();
     }
-    readonly Stopwatch opening=new Stopwatch();
+    readonly GlassMorph opening=new GlassMorph();
+    // Menus come up quicker than windows, since they are opened far more often.
+    protected virtual int OpeningTime {get{return 520;}}
     int logicalHeight;
     readonly int logicalWidth;
     readonly float radius;
@@ -54,7 +56,8 @@ public abstract class GlassPanel : Form {
         else PresentPanel();
     }
     Surface surface;
-    bool showing,disposed,flipX,flipY;
+    // Popups grow out of the point that opened them. Windows form at their centre.
+    bool showing,disposed,flipX,flipY,fromEdge;
     internal bool IsBright {get{return Light;}}
     protected bool Light { get{return lens==null?style.Light:lens.Light;} }
     [DllImport("user32")] static extern IntPtr MonitorFromPoint(Point point,uint flags);
@@ -99,6 +102,7 @@ public abstract class GlassPanel : Form {
         if(NativeInputs && controls!=null)e.Graphics.DrawImageUnscaled(controls,0,0);
     }
     protected void PlaceBy(Point anchor,Rectangle work,bool preferAbove){
+        fromEdge=true;
         flipX=anchor.X+Width>work.Right;
         flipY=preferAbove||anchor.Y+Height>work.Bottom;
         int x=flipX?anchor.X-Width:anchor.X,y=flipY?anchor.Y-Height:anchor.Y;
@@ -106,7 +110,7 @@ public abstract class GlassPanel : Form {
     }
     // Open to one side of another panel. The popup grows from the shared edge.
     protected void PlaceBeside(Point point,Rectangle work,bool left){
-        flipX=left;flipY=false;Location=ClampTo(point,work);
+        fromEdge=true;flipX=left;flipY=false;Location=ClampTo(point,work);
     }
     protected Point ClampTo(Point p,Rectangle work){
         return new Point(Math.Max(work.Left,Math.Min(p.X,work.Right-Width)),
@@ -208,34 +212,23 @@ public abstract class GlassPanel : Form {
         }else surface=new Surface(Width,Height);
         PaintPanel(true);
         showing=true;
-        if(!NativeInputs && Desktop.Animations)opening.Restart();
+        if(!NativeInputs && Desktop.Animations)opening.Start(true,OpeningTime,flipX?.94f:fromEdge?.06f:.5f,flipY?.94f:fromEdge?.06f:.5f);
         PresentPanel();
     }
-    internal bool Opening {get{return opening.IsRunning;}}
+    internal bool Opening {get{return opening.Active;}}
     void PresentPanel(){
         if(!showing||disposed)return;
         if(NativeInputs){Invalidate();return;}
         if(Desktop.Reduced){opening.Stop();fill.Stop();}
-        double t=opening.IsRunning?Math.Min(1,opening.Elapsed.TotalMilliseconds/220):1;
-        float value=(float)(1-Math.Pow(1-Math.Min(1,t*2.7),3));
         using(var g=Graphics.FromImage(surface.Pixels)){
-            g.CompositingMode=CompositingMode.SourceCopy;
-            if(t>=1)g.DrawImageUnscaled(controls,0,0);
-            else{
-                g.Clear(Color.Transparent);
-                g.InterpolationMode=InterpolationMode.HighQualityBilinear;
-                float zoom=Bubble(t);
-                int w=(int)Math.Round(Width*zoom),h=(int)Math.Round(Height*zoom);
-                float ax=zoom>=1?.5f:flipX?.9f:.1f,ay=zoom>=1?.5f:flipY?.9f:.1f;
-                g.DrawImage(controls,new Rectangle((int)((Width-w)*ax),(int)((Height-h)*ay),w,h));
-            }
+            g.CompositingMode=CompositingMode.SourceCopy;g.DrawImageUnscaled(controls,0,0);
         }
         fill.Paint(surface.Pixels);
+        if(opening.Active)opening.Paint(surface.Pixels,background,frost,Screen.FromRectangle(Bounds).Bounds,Location,ScaleFactor,radius);
         painting=true;
-        try{surface.Show(Handle,Location,(byte)Math.Round(255*(.08+.92*value)));}
+        try{surface.Show(Handle,Location);}
         finally{painting=false;}
-        if(t>=1)opening.Stop();
-        if(t<1 || fill.Active)frames.Request();
+        if(opening.Active || fill.Active)frames.Request();
     }
     protected override void OnVisibleChanged(EventArgs e){
         if(!Visible)showing=false;

@@ -199,9 +199,9 @@ sealed partial class Widget {
             }
         }
         fill.Paint(surface.Pixels);
-        morph.Paint(surface.Pixels,face.Scale,face.Light);
+        if(morph.Active)morph.Paint(surface.Pixels,face.Back,frost,Screen.FromControl(this).Bounds,glassAt,face.Scale,GlassCard.Corner);
         updatingPosition=true;
-        try{surface.Show(Handle,dragging?glassAt:Location,morph.Opacity);Frames++;}
+        try{surface.Show(Handle,dragging?glassAt:Location);Frames++;}
         finally{updatingPosition=false;}
         if(Moving){
             if(testing && pages.Active && slideStart==0)slideStart=Stopwatch.GetTimestamp();

@@ -282,6 +282,24 @@ public sealed class Frost : IDisposable {
         }
         return map.Renderer;
     }
+    // The unblurred wallpaper behind an area, at a quarter of its size and with
+    // room around it for refraction. X and y give the first pixel's place
+    // relative to the area. Null when this monitor has not been read yet.
+    internal int[] Clear(Rectangle monitor,Rectangle area,out int width,out int height,out int x,out int y){
+        width=height=x=y=0;
+        Entry entry;
+        if(!screens.TryGetValue(monitor,out entry) || entry.Sheet==null)return null;
+        var sheet=entry.Sheet;
+        int left=Math.Max(0,Math.Min(sheet.Width-2,(area.Left-monitor.Left)/4-10)),top=Math.Max(0,Math.Min(sheet.Height-2,(area.Top-monitor.Top)/4-10));
+        int right=Math.Max(left+2,Math.Min(sheet.Width,(area.Right-monitor.Left)/4+11)),bottom=Math.Max(top+2,Math.Min(sheet.Height,(area.Bottom-monitor.Top)/4+11));
+        width=right-left;height=bottom-top;
+        x=monitor.Left+left*4-area.Left;y=monitor.Top+top*4-area.Top;
+        var pixels=new int[width*height];
+        var data=sheet.LockBits(new Rectangle(left,top,width,height),ImageLockMode.ReadOnly,PixelFormat.Format32bppPArgb);
+        try{for(int row=0;row<height;row++)Marshal.Copy(IntPtr.Add(data.Scan0,row*data.Stride),pixels,row*width,width);}
+        finally{sheet.UnlockBits(data);}
+        return pixels;
+    }
     // Copy contiguous rows on the common path. At a seam each monitor fills
     // its own portion. Clamp uncovered pixels to the nearest physical edge.
     static void CopyGrid(Rectangle bounds,Blur map,Point grid,int w,int h,byte[] tile,bool extend){

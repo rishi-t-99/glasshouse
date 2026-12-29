@@ -327,8 +327,8 @@ namespace Glasshouse.Music {
                 g.DrawImageUnscaled(card.Frame,0,0);
             }
             fill.Paint(surface.Pixels);
-            melt.Paint(surface.Pixels,card.Scale,card.Light);
-            surface.Show(Handle,origin,(byte)(opacity*melt.Opacity/255));
+            if(melt.Active)melt.Paint(surface.Pixels,card.Back,frost,Screen.FromRectangle(new Rectangle(origin,card.Frame.Size)).Bounds,origin,card.Scale,GlassCard.Corner);
+            surface.Show(Handle,origin,opacity);
 #if MUSIC_CHECKS
             presentations++;
 #endif

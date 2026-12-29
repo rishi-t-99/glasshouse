@@ -38,6 +38,7 @@ sealed class SearchBar : GlassPanel {
         service.IconReady+=IconReady;
         blink.Tick+=delegate{lit=!lit;PaintPanel();};
     }
+    protected override int OpeningTime {get{return 420;}}
     internal static float Fit(Rectangle work,float dpi){
         return Math.Min(dpi,Math.Min(work.Width/(float)(W+2*GlassCard.P),work.Height*.78f/(Bar+8*Row+14+2*GlassCard.P)));
     }

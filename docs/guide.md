@@ -56,7 +56,7 @@ Motion uses elapsed time and Windows compositor timing to follow the selected fr
 
 ## Testing the menu and settings
 
-1. Right-click each widget and the tray icon. Each has its own commands. All open with a 220 ms scale and fade with a single 0.8% overshoot when Windows animations are enabled. Try the menu near the screen edges.
+1. Right-click each widget and the tray icon. Each has its own commands. All form from a drop of clear glass at the pointer in 380 ms when Windows animations are enabled. Try the menu near the screen edges.
 2. Move through the rows using Up, Down, Home and End, or type a first letter. Enter or Space activates the highlighted action. Right opens a submenu and Left or Esc returns from it. Switches and ticks leave the menu open. Esc and clicking outside dismiss the menu. Move the pointer diagonally into a submenu and check that it stays open.
 3. Choose **Manage widgets...**. Turn each widget off and on, then try Find with another window covering the widget. It should return behind that window after about two seconds.
 4. Choose **Settings...**. Use Tab and Shift+Tab to move between controls. On the slider, arrows adjust the value, Shift+arrows make larger changes, and Home and End select the extremes. Enter on the slider applies the preview. Esc restores your previous appearance.
