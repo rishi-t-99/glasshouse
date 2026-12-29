@@ -21,6 +21,8 @@ static class LabelProbe {
     }
     static void Main(){
         Test("well-known/reissue","Blonde","Frank Ocean","Nikes",17);
+        Test("many editions","OK Computer","Radiohead","Airbag",12);
+        Test("joint credits","channel ORANGE","Frank Ocean","Thinkin Bout You",17);
         Test("indie","Ants From Up There","Black Country, New Road","Concorde",10);
         Test("unknown","Glasshouse synthetic missing album 812394","Example Test Artist","Missing",12);
     }

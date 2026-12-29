@@ -30,7 +30,7 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 
 ## Status
 
-> **Early version.** Glasshouse is in active development, though updates may be slow while I'm busy with exams. Planned: a clock widget, a widget manager and a search bar.
+> **Early version.** Glasshouse is in active development, though updates may be slow while I'm busy with exams. Planned: a clock widget, local music playback and a search bar.
 >
 ---
 
@@ -40,6 +40,7 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 - Multiple countdowns with exact or approximate dates (`~947 days`).
 - Day view and live view (`DAYS / HOURS / MINUTES / SECONDS`) with rolling digits.
 - Hover to add a countdown or move between events, with animated pagination dots.
+- Optional **Auto cycle** moves through your events when you leave the widget alone. Choose the delay and interval from its menu. Off by default.
 
 ### Music
 - Shows and controls what's playing through Windows media controls, including Spotify, browsers and other apps that report to Windows.
@@ -47,8 +48,13 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 - Several players at once: each gets its own page, and the widget slides to whichever started playing (or stay manual).
 - A small monochrome icon shows the source app, and its name appears when you hover the icon.
 - Long titles scroll automatically.
-- Optional record label lookup, off by default (see [Privacy](#privacy)).
+- Optional record label lookup, off by default (see [Privacy](#privacy)). The footer can alternate between the album and the label.
 - A quiet "Nothing playing" state, with an optional setting to hide the widget when idle.
+
+### Widget manager
+- Choose **Manage widgets...** from any right-click menu or the tray icon.
+- Show or hide each widget, see what it is doing and reset its position.
+- **Find** lifts a widget above other windows for a moment and draws a ring around it.
 
 ### Shared engine
 - **Adaptive glass:** samples your wallpaper and switches between light and dark glass automatically, or set Auto, Light or Dark yourself.
@@ -107,7 +113,8 @@ The build script compiles the app and embeds the icon, the Inter font and the re
 | **Left-click** (Countdown) | Toggle between exact time and approximate days |
 | **Hover** | Reveal controls to add a countdown or move between pages |
 | **Hover the source icon** (Music) | Show the name of the playing app |
-| **Right-click** | Open the menu and Settings |
+| **Right-click** a widget | Open its menu. Switches and ticks apply at once and keep the menu open |
+| **Right-click** the tray icon | Show or hide widgets, open the widget manager or Settings |
 
 For settings, data locations and diagnostics, see [`docs/guide.md`](docs/guide.md).
 

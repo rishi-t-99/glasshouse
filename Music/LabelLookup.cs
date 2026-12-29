@@ -17,8 +17,15 @@ namespace Glasshouse.Music {
         internal readonly string Album,Artist,Title;
         internal readonly int Count;
         internal readonly double Seconds;
+        // Use the explicit album credit on tracks with guest artists. Never
+        // split an artist on commas or infer a lead artist from the song title.
+        internal static string Credit(Track track){
+            string albumArtist=(track.AlbumArtist??"").Trim();
+            return albumArtist.Length==0 || String.Equals(albumArtist,"Various Artists",StringComparison.OrdinalIgnoreCase)
+                ?track.Artist.Trim():albumArtist;
+        }
         internal RecordQuery(Track track,double seconds){
-            Album=track.Album.Trim();Artist=track.Artist.Trim();Title=track.Title.Trim();
+            Album=track.Album.Trim();Artist=Credit(track);Title=track.Title.Trim();
             Count=track.Count;Seconds=seconds;
         }
         internal bool Eligible {get{return Album.Length>0 && Artist.Length>0 && Title.Length>0 &&
@@ -31,27 +38,23 @@ namespace Glasshouse.Music {
     static class RecordMatch {
         internal static readonly XNamespace Ns="http://musicbrainz.org/ns/mmd-2.0#";
         static string Text(XElement x,string key){return ((string)x.Element(Ns+key)??"").Trim();}
-        static bool Same(string a,string b){return String.Equals(a.Normalize(),b.Normalize(),StringComparison.OrdinalIgnoreCase);}
-        static bool Album(XElement x,RecordQuery q){
+        // Normalize typography while preserving edition and mix qualifiers.
+        static string Clean(string text){
+            return String.Join(" ",text.Normalize().Replace('\u2019','\'').Replace('\u2018','\'')
+                .Replace('\u2010','-').Replace('\u2011','-').Replace('\u2013','-')
+                .Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
+        }
+        static bool Same(string a,string b){
+            return String.Equals(a,b,StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(Clean(a),Clean(b),StringComparison.OrdinalIgnoreCase);
+        }
+        internal static bool Album(XElement x,RecordQuery q){
             var artists=x.Element(Ns+"artist-credit");
             if(artists==null || !Same(Text(x,"title"),q.Album) || Text(x,"status")!="Official")return false;
             var credits=artists.Elements(Ns+"name-credit").ToList();
             if(credits.Count!=1)return false;
             var artist=credits[0].Element(Ns+"artist");
             return Same(Text(credits[0],"name"),q.Artist) || (artist!=null && Same(Text(artist,"name"),q.Artist));
-        }
-        internal static List<string> Candidates(XDocument search,RecordQuery q){
-            var list=search.Root.Element(Ns+"release-list");
-            if(list==null || (int?)list.Attribute("count")!=list.Elements(Ns+"release").Count())return null;
-            var ids=new List<string>();
-            foreach(var item in list.Elements(Ns+"release")){
-                if(!Album(item,q))continue;
-                Guid id;
-                if(!Guid.TryParse((string)item.Attribute("id"),out id))return null;
-                if(!ids.Contains(id.ToString()))ids.Add(id.ToString());
-            }
-            // Refuse incomplete searches and bound the work for extensively reissued albums.
-            return ids.Count>12?null:ids;
         }
         // Don't retain whole XML responses, credits, tags or artwork links in the album cache.
         internal static XElement Compact(XElement release){
@@ -92,12 +95,16 @@ namespace Glasshouse.Music {
                 string date=Text(r,"date");
                 DateTime parsed;
                 if(!DateTime.TryParseExact(date,new[]{"yyyy-MM-dd","yyyy-MM","yyyy"},CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))date="";
-                foreach(var label in r.Elements(Ns+"label-info-list").Elements(Ns+"label-info").Elements(Ns+"label")){
-                    string name=Text(label,"name");
-                    if(name=="" || Same(name,"[no label]") || Same(name,"[unknown]"))continue;
-                    string old;
-                    if(!dates.TryGetValue(name,out old) || String.CompareOrdinal(date,old)<0)dates[name]=date;
-                }
+                // Compare complete credit sets between editions. Joint credits on
+                // a single release are not conflicting evidence.
+                var names=r.Elements(Ns+"label-info-list").Elements(Ns+"label-info").Elements(Ns+"label")
+                    .Select(label=>Text(label,"name"))
+                    .Where(name=>name!="" && !Same(name,"[no label]") && !Same(name,"[unknown]"))
+                    .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name=>name,StringComparer.OrdinalIgnoreCase);
+                string credit=String.Join(" / ",names);
+                if(credit.Length==0)continue;
+                string old;
+                if(!dates.TryGetValue(credit,out old) || String.CompareOrdinal(date,old)<0)dates[credit]=date;
             }
             if(dates.Count==1)return dates.Keys.First();
             // Partially specified or overlapping dates cannot break a tie.
@@ -124,13 +131,40 @@ namespace Glasshouse.Music {
         internal LabelLookup(Action<string> show,Func<string,CancellationToken,XDocument> request=null){
             display=show;fetch=request??Fetch;
         }
+        static LabelLookup(){
+            // Standalone Framework builds inherit old TLS compatibility settings.
+            // Allow Windows to select a secure protocol before WebRequest initializes.
+            AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto",false);
+            AppContext.SetSwitch("Switch.System.Net.DontEnableSystemDefaultTlsVersions",false);
+        }
+        internal static bool Temporary(WebExceptionStatus status,int code){
+            return code==429 || code==502 || code==503 || code==504 ||
+                status==WebExceptionStatus.Timeout || status==WebExceptionStatus.ConnectionClosed ||
+                status==WebExceptionStatus.ReceiveFailure || status==WebExceptionStatus.KeepAliveFailure;
+        }
+        internal static int Backoff(string header){
+            const int minimum=5000;
+            int seconds;
+            if(Int32.TryParse(header,NumberStyles.None,CultureInfo.InvariantCulture,out seconds))
+                return Math.Max(minimum,Math.Min(seconds,86400)*1000);
+            DateTimeOffset until;
+            if(DateTimeOffset.TryParse(header,CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out until))
+                return (int)Math.Min(86400000,Math.Max(minimum,(until-DateTimeOffset.UtcNow).TotalMilliseconds));
+            return minimum;
+        }
         static XDocument Fetch(string path,CancellationToken token){
+            for(int attempt=0;attempt<2;attempt++){
+                var result=TryFetch(path,token,attempt==0);
+                if(result!=null)return result;
+            }
+            throw new IOException();
+        }
+        static XDocument TryFetch(string path,CancellationToken token,bool retry){
             gate.Wait(token);
             try{
                 long wait=next-clock.ElapsedMilliseconds;
                 if(wait>0 && token.WaitHandle.WaitOne((int)wait))token.ThrowIfCancellationRequested();
                 token.ThrowIfCancellationRequested();
-                ServicePointManager.SecurityProtocol=SecurityProtocolType.SystemDefault;
                 var request=(HttpWebRequest)WebRequest.Create("https://musicbrainz.org/ws/2/"+path);
                 Uri proxy;
                 if(Uri.TryCreate(Environment.GetEnvironmentVariable("HTTPS_PROXY"),UriKind.Absolute,out proxy) &&
@@ -149,21 +183,74 @@ namespace Glasshouse.Music {
                         return XDocument.Load(reader);
                 }
             }catch(WebException error){
+                var response=error.Response as HttpWebResponse;
+                int code=response==null?0:(int)response.StatusCode;
+                string header=response==null?null:response.Headers["Retry-After"];
                 if(error.Response!=null)error.Response.Dispose();
-                if(!token.IsCancellationRequested)next=clock.ElapsedMilliseconds+10000;
+                token.ThrowIfCancellationRequested();
+                if(!Temporary(error.Status,code))throw;
+                next=clock.ElapsedMilliseconds+Backoff(header);
+                if(retry)return null;
                 throw;
             }finally{gate.Release();}
         }
-        internal List<XElement> Load(RecordQuery q,CancellationToken token){
-            var ids=RecordMatch.Candidates(fetch(q.Search,token),q);
-            if(ids==null)return new List<XElement>();
-            var result=new List<XElement>();
-            foreach(string id in ids){
+        const string include="inc=artist-credits+labels+recordings&fmt=xml";
+        // Browse pages can be shorter than the requested size due to the
+        // server's track limit. Reject duplicate or incomplete results.
+        IEnumerable<XElement> Pages(string path,bool browse,CancellationToken token){
+            int offset=0,total=-1;
+            var seen=new HashSet<Guid>();
+            do{
                 token.ThrowIfCancellationRequested();
-                var release=fetch("release/"+id+"?inc=artist-credits+labels+recordings&fmt=xml",token).Root.Element(RecordMatch.Ns+"release");
-                if(release==null || (string)release.Attribute("id")!=id)throw new InvalidDataException();
-                result.Add(RecordMatch.Compact(release));
-            }
+                var doc=fetch(path+(offset==0?"":"&offset="+offset.ToString(CultureInfo.InvariantCulture)),token);
+                var list=doc.Root.Element(RecordMatch.Ns+"release-list");
+                int count=list==null?-1:((int?)list.Attribute("count")??-1);
+                if(count<0 || (total>=0 && count!=total) || ((int?)list.Attribute("offset")??offset)!=offset)
+                    throw new InvalidDataException();
+                total=count;
+                int start=offset;
+                foreach(var item in list.Elements(RecordMatch.Ns+"release")){
+                    Guid id;
+                    if(!Guid.TryParse((string)item.Attribute("id"),out id) || !seen.Add(id) || ++offset>total)
+                        throw new InvalidDataException();
+                    yield return item;
+                }
+                if(offset<total && (offset==start || (!browse && offset-start<100)))throw new InvalidDataException();
+            }while(offset<total);
+        }
+        internal List<XElement> Load(RecordQuery q,CancellationToken token){
+            var n=RecordMatch.Ns;
+            var result=new List<XElement>();
+            var groups=new Dictionary<string,HashSet<Guid>>();
+            try{
+                foreach(var item in Pages(q.Search,false,token)){
+                    if(!RecordMatch.Album(item,q))continue;
+                    Guid group;
+                    var rg=item.Element(n+"release-group");
+                    string key=rg!=null && Guid.TryParse((string)rg.Attribute("id"),out group)?group.ToString():"";
+                    HashSet<Guid> ids;
+                    if(!groups.TryGetValue(key,out ids))groups[key]=ids=new HashSet<Guid>();
+                    ids.Add(Guid.Parse((string)item.Attribute("id")));
+                }
+                foreach(var pair in groups){
+                    var ids=pair.Value;
+                    if(pair.Key!="" && ids.Count>1){
+                        string browse="release?release-group="+pair.Key+"&status=official&limit=100&"+include;
+                        foreach(var release in Pages(browse,true,token)){
+                            if(!RecordMatch.Album(release,q))continue;
+                            ids.Remove(Guid.Parse((string)release.Attribute("id")));
+                            result.Add(RecordMatch.Compact(release));
+                        }
+                        if(ids.Count!=0)throw new InvalidDataException();
+                    }else foreach(var id in ids){
+                        token.ThrowIfCancellationRequested();
+                        var release=fetch("release/"+id+"?"+include,token).Root.Element(n+"release");
+                        if(release==null || (string)release.Attribute("id")!=id.ToString() ||
+                            !RecordMatch.Album(release,q))throw new InvalidDataException();
+                        result.Add(RecordMatch.Compact(release));
+                    }
+                }
+            }catch(InvalidDataException){result.Clear();}
             return result;
         }
         void Cancel(){
@@ -178,7 +265,7 @@ namespace Glasshouse.Music {
                 return;
             }
             Track song=active.Song;
-            if(owner!=active || current==null || current.Title!=song.Title || current.Artist!=song.Artist.Trim() ||
+            if(owner!=active || current==null || current.Title!=song.Title || current.Artist!=RecordQuery.Credit(song) ||
                current.Album!=song.Album.Trim() || current.Count!=song.Count || Math.Abs(current.Seconds-active.State.Duration)>2 ||
                (current.Seconds==0 && active.State.Duration>0)){
                 Cancel();owner=active;current=new RecordQuery(song,active.State.Duration);finished=false;display(null);
@@ -197,8 +284,11 @@ namespace Glasshouse.Music {
                 if(!cache.TryGetValue(query.Key,out releases)){
                     releases=await Task.Run(()=>Load(query,token),token);
                     if(token.IsCancellationRequested || pending!=request){if(pending==request)finished=true;return;}
-                    if(cache.Count>=16)cache.Remove(cache.Keys.First());
-                    cache[query.Key]=releases;
+                    if(releases.Count>0 && releases.Count<=100){
+                        while(cache.Count>=16 || cache.Values.Sum(batch=>batch.Count)+releases.Count>192)
+                            cache.Remove(cache.Keys.First());
+                        cache[query.Key]=releases;
+                    }
                 }
                 var label=RecordMatch.Choose(releases,query);
                 if(pending==request && !token.IsCancellationRequested){finished=true;display(label);}

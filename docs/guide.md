@@ -4,8 +4,10 @@ Open Glasshouse.exe once. If you use the Open Glasshouse shortcut, it launches t
 
 - Drag the event name or the bottom date to move the glass. Right-click for the menu.
 - Click the countdown to switch between days and seconds. The arrows cycle through events. Hover and click + to create one. The green house tray icon opens the editor.
-- Lock position, Normal, Desktop only, Always on top, Reset position and Start with Windows are in the menu. Startup remains opt-in. The option is disabled where Windows blocks access to the startup key.
-- New installs use %APPDATA%\Glasshouse\countdowns.json. Upgrades keep using the existing %APPDATA%\Luma profile, including its settings, unless a Glasshouse profile already exists. The first native save keeps the previous JSON as countdowns.json.before-native. Changes from a second copy are detected before overwriting.
+- Normal, Desktop only, Always on top, Lock position and Reset position are in the menu under Position. Start with Windows is in the widget manager, the tray menu and Settings. Startup remains opt-in. The option is disabled where Windows blocks access to the startup key.
+- New installs use %APPDATA%\Glasshouse\countdowns.json. Upgrades keep using the existing %APPDATA%\Luma profile, including its settings, unless a Glasshouse profile already exists. The first native save keeps the previous JSON as countdowns.json.before-native, and each later save keeps the version before it as countdowns.json.bak. If the list is damaged, Glasshouse keeps a copy named countdowns.json.damaged with the date, restores the last good backup or starts a new list, and tells you which. Changes from a second copy are detected before overwriting.
+- Choose **Manage widgets...** in any menu to show, hide, find or reset each widget. The tray menu also has a switch for each one. Music works without Countdown. If every widget is hidden, use the tray icon to bring one back.
+- When Windows refuses access to media controls, Music shows “Music unavailable” with the reason. Problems are recorded in errors.txt beside the settings, without track, album or event names. The log restarts at 64 KB and is never sent anywhere.
 - Approximate targets use local noon. Early, middle and late use the 5th, 15th and 25th, early year uses February 15, and next summer uses the next May 15. Relative months clamp to the end of the target month.
 - Right-click the widget or tray icon and choose **Settings...**. Select Auto, Light or Dark, adjust the glass and size, then click Apply. Cancel and Esc restore the previous settings. Reset defaults previews Auto, Medium, 49% tint, 24 px blur, Match display, desktop only, unlocked and snapping enabled. Startup changes take effect on Apply.
 - Inter 4.001 is embedded unchanged and loaded privately. Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter). The SIL Open Font License 1.1 is in Engine/Fonts/OFL.txt and embedded as OFL.txt.
@@ -19,6 +21,10 @@ Open Glasshouse.exe once. If you use the Open Glasshouse shortcut, it launches t
 4. Switch between Light and Dark. A frosted edge rises for Light and falls for Dark in about half a second. Turning off Windows animation effects makes this change instant.
 5. In Auto, drag from a dark area to a bright area and back. The glass adapts over 250 ms. Each window samples its own wallpaper area. Separate brightness thresholds avoid flicker. Mixed backgrounds get extra tint.
 6. Small text uses a minimum opacity and Glasshouse checks the rendered glass after tint, blur and grain. It adds a neutral tint when the weakest text contrast would fall below the target. The check includes the backing of the APPROX badge. Contrast is measured using sRGB relative luminance and the designed opacity of fully covered text. Fading animation frames and partially covered glyph edges are excluded.
+
+## Countdown auto cycle
+
+Turn on **Auto cycle** in the Countdown menu or under **Settings → Motion**. It is off by default and needs at least two events. The default waits 3 idle minutes, then moves on every 30 seconds. Choose a delay of 1, 3, 5 or 10 minutes and an interval of 10, 30 or 60 seconds. Interacting with the widget restarts the delay. Cycling pauses when the widget is hidden, covered by a fullscreen app or using reduced motion. **Return to first** repeats the full delay after each loop. **Stay on events due within 24 hours** holds the displayed event until its deadline or until you move on yourself.
 
 ## Motion and behaviour
 
@@ -38,9 +44,10 @@ Motion uses elapsed time and Windows compositor timing to follow the selected fr
 
 ## Testing the menu and settings
 
-1. Right-click the widget and the tray icon. Each opens the same glass menu with a 220 ms scale and fade with a single 0.8% overshoot when Windows animations are enabled. Try the menu near the screen edges.
-2. Move through the rows using Up, Down, Home and End. Enter or Space activates the highlighted action. Esc and clicking outside dismiss the menu.
-3. Choose **Settings...**. Use Tab and Shift+Tab to move between controls. On the slider, arrows adjust the value, Shift+arrows make larger changes, and Home and End select the extremes. Enter on the slider applies the preview. Esc restores your previous appearance.
+1. Right-click each widget and the tray icon. Each has its own commands. All open with a 220 ms scale and fade with a single 0.8% overshoot when Windows animations are enabled. Try the menu near the screen edges.
+2. Move through the rows using Up, Down, Home and End, or type a first letter. Enter or Space activates the highlighted action. Right opens a submenu and Left or Esc returns from it. Switches and ticks leave the menu open. Esc and clicking outside dismiss the menu. Move the pointer diagonally into a submenu and check that it stays open.
+3. Choose **Manage widgets...**. Turn each widget off and on, then try Find with another window covering the widget. It should return behind that window after about two seconds.
+4. Choose **Settings...**. Use Tab and Shift+Tab to move between controls. On the slider, arrows adjust the value, Shift+arrows make larger changes, and Home and End select the extremes. Enter on the slider applies the preview. Esc restores your previous appearance.
 
 ## Testing the countdown editor
 
@@ -76,6 +83,7 @@ During a drag, the compositor wakes a worker that requests at most one pending u
 Start with [the engine guide](../Engine/README.md) and [the note card](../Examples/NoteCard.cs). The engine builds by itself. The normal app build includes the same source and font in Glasshouse.exe so the shortcut and startup path stay the same.
 
 - Engine contains the glass, type, display scheduling, surfaces, menus, snapping, preferences and page motion.
+- App contains the shared tray icon, widget manager, menus, preferences, startup setting, error log and the list of widgets. To add a widget, implement IDesktopWidget, return a WidgetSlot with a title, description and icon as in Music/Host.cs, and add it to the list in App/Shell.cs. It then appears in the manager and tray menu.
 - Countdown contains the event model, storage, editor, countdown layout, digit animation and window logic.
 - Tests contains the existing app diagnostics. The isolated runner in Examples excludes the app entry point.
 

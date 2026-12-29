@@ -35,14 +35,22 @@ static class Program {
                     return 0;
                 }
                 var store=new Store(data);
-                var state=store.Load();
+                Log.Start(store.Folder);
+                string notice;
+                var state=store.LoadOrRecover(out notice);
+                if(notice!=null)MessageBox.Show(notice,"Glasshouse",MessageBoxButtons.OK,MessageBoxIcon.Warning);
                 using(var fonts=new TypeKit())
-                using(var w=new Widget(state,store,fonts,false))Application.Run(w);
+                using(var shell=new Shell(state,store,fonts,false)){
+                    shell.Start();Application.Run(shell);
+                }
             }
             return 0;
         }catch(Exception e){
             if(test||preview)File.WriteAllText("failure.txt",e.ToString());
-            else MessageBox.Show(e.Message,"Glasshouse",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            else{
+                Log.Error("Glasshouse stopped",e);
+                MessageBox.Show(e.Message,"Glasshouse",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            }
             return 1;
         }
     }

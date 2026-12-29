@@ -10,6 +10,16 @@ using System.Windows.Forms;
 
 namespace Glasshouse.Rendering {
 
+public static class VerticalRoll {
+    public const double Duration=390;
+    public static double At(double elapsed){
+        double t=elapsed/Duration;
+        if(t>=1)return 1;
+        if(t<=0)return 0;
+        return 1-Math.Exp(-5.9*t)*(Math.Cos(6.3*t)+5.9/6.3*Math.Sin(6.3*t))*(1-t*t);
+    }
+}
+
 // One outstanding request at most. Wait for the compositor away from the UI
 // thread, then post one presentation. No polling or timer resolution changes.
 public sealed class DisplayFrames {

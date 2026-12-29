@@ -9,10 +9,11 @@ using Glasshouse.Rendering;
 namespace Glasshouse.Music {
     sealed class Track : IDisposable {
         public readonly string Title,Artist,Album;
+        public string AlbumArtist;
         public int Count;
         public object Owner;
         internal Track Copy(object owner){
-            return new Track(Empty?null:Title,Empty?null:Artist,Art==null?null:(Bitmap)Art.Clone(),Album){Owner=owner,Count=Count};
+            return new Track(Empty?null:Title,Empty?null:Artist,Art==null?null:(Bitmap)Art.Clone(),Album){Owner=owner,Count=Count,AlbumArtist=AlbumArtist};
         }
         public readonly Bitmap Art;
         public readonly Color Accent,GlassTint;
@@ -161,8 +162,19 @@ namespace Glasshouse.Music {
         public int PageCount,Index;
         public bool PagerFocus;
         public bool LabelEnabled;
-        public string RecordLabel;
-        public float LabelAlpha;
+        string recordLabel,labelCaption;
+        internal readonly FooterRotation Rotation=new FooterRotation();
+        internal bool FooterHover,Reduced;
+        internal RectangleF FooterBox {get{return new RectangleF(Pad,WidgetKit.Footer-11,(PageCount>1?209:Right)-Pad,22);}}
+        internal void Sleep(){lines.Sleep();Rotation.Reset();}
+        public string RecordLabel {
+            get{return recordLabel;}
+            set{
+                if(value==recordLabel)return;
+                recordLabel=value;
+                labelCaption=String.IsNullOrWhiteSpace(value)?null:"\u00a9\u00a0"+value.Trim().TrimStart('\u00a9').TrimStart();
+            }
+        }
         public MusicCard(Action wake=null){pages[0]=new Track();lines=new Marquee(wake);Source.Lines=lines;}
         internal double Offset(double ms){return motion.At(ms);}
         internal int Buffered {get{return pages.Count;}}
@@ -180,6 +192,9 @@ namespace Glasshouse.Music {
             return Sliding?Mix(fromAccent,Current.Accent,Ease((ms-start)/Duration)):Current.Accent;
         }
         public void Set(Track next,int direction,double ms,bool animate){
+            if(next.Owner!=Current.Owner || next.Title!=Current.Title || next.Artist!=Current.Artist || next.Album!=Current.Album || next.Empty!=Current.Empty){
+                Rotation.Reset();RecordLabel=null;
+            }
             if(!animate){ClearPages();motion.Reset();pages[0]=next;return;}
             if(next.Owner==Current.Owner && next.Album==Current.Album && next.Title==Current.Title && next.Artist==Current.Artist && next.Empty==Current.Empty){
                 Current.Dispose();pages[motion.Target]=next;return;
@@ -323,21 +338,24 @@ namespace Glasshouse.Music {
         }
         static double Lum(Color c){return .2126*linear[c.R]+.7152*linear[c.G]+.0722*linear[c.B];}
         internal static Color Rail(bool light){
-            return light?Color.FromArgb(189,196,207):Color.FromArgb(56,63,74);
+            return light?Color.FromArgb(190,198,212):Color.FromArgb(200,209,222);
         }
         // Reserve a little contrast headroom for the paused veil and rounding.
         // Use the same foreground on the thumb and the progress line.
         internal static Color Fill(Color accent,Color rail,float dim,bool light,double glass){
+            // Keep the played segment darker than the rail in both themes.
+            // Neutral artwork uses slate. Deepen a vivid hue only as needed.
+            if(accent.ToArgb()==Color.White.ToArgb())accent=Color.FromArgb(65,79,103);
             Color fill=Mix(accent,rail,.08f*dim);
-            double bound=light?Math.Min(Lum(rail),glass*(1-.17*dim)):Math.Max(Lum(rail),glass);
-            double target=light?(bound+.05)/3.35-.05:(bound+.05)*3.35-.05;
-            if(light?Lum(fill)<=target:Lum(fill)>=target)return fill;
-            Color end=light?Color.Black:Color.White;
+            double bound=light?Math.Min(Lum(rail),glass*(1-.17*dim)):Lum(rail);
+            double target=(bound+.05)/3.35-.05;
+            if(Lum(fill)<=target)return fill;
+            Color end=Color.Black;
             float low=0,high=1;
             for(int i=0;i<8;i++){
                 float mid=(low+high)*.5f;
                 double value=Lum(Mix(fill,end,mid));
-                if(light?value>target:value<target)low=mid;else high=mid;
+                if(value>target)low=mid;else high=mid;
             }
             return Mix(fill,end,high);
         }
@@ -351,31 +369,34 @@ namespace Glasshouse.Music {
                 measured=card;revision=card.Revision;
                 glassLimit=card.GlassLimit(new RectangleF(Left-6,RailY-6,Right-Left+12,12));
             }
-            bool white=accent.ToArgb()==Color.White.ToArgb();
-            bool outline=white && card.Light;
-            Color rail=Rail(card.Light && !white);
-            Color fill=white?Color.White:Fill(accent,rail,dim,card.Light,glassLimit);
+            Color rail=Rail(card.Light);
+            Color fill=Fill(accent,rail,dim,card.Light,glassLimit);
+            // A dark accent can disappear on dark glass. Let a thin edge of
+            // the light track remain visible behind it, including the thumb.
+            bool outline=!card.Light && Lum(fill)+.05<3.2*(glassLimit+.05);
             float x=Left+(Right-Left)*(float)fraction;
-            // Snap the centreline once so the thin core is opaque at fractional DPI.
-            float y=card.Px(GlassCard.P+RailY)/card.Scale-GlassCard.P;
-            using(var p=new Pen(rail,Math.Max(2/card.Scale,2.5f+1.5f*reveal))){
+            // Align the upper edge between device pixels. Even a 2 px core
+            // then leaves a full, unblended pixel of rim on dark backgrounds.
+            // Interpolate the snapped endpoints so hover never jumps a pixel.
+            float rest=Math.Max(1,1.25f*card.Scale),hover=2*card.Scale;
+            float half=rest+(hover-rest)*reveal;
+            float top=(float)(Math.Ceiling(rest)*(1-reveal)+Math.Ceiling(hover)*reveal);
+            float y=(card.Px(GlassCard.P+RailY)+half-top+.5f)/card.Scale-GlassCard.P;
+            float width=2*half/card.Scale;
+            using(var p=new Pen(rail,width)){
                 p.StartCap=p.EndCap=LineCap.Round;
+                float core=p.Width;
+                if(outline)p.Width=core+Math.Max(1.6f,2.1f/card.Scale);
                 g.DrawLine(p,Left,y,Right,y);
                 if(fraction>0){
-                    if(outline){
-                        p.Color=card.Ink(255);
-                        float border=Math.Max(2,2.6f/card.Scale);
-                        p.Width+=border;
-                        g.DrawLine(p,Left,y,x,y);
-                        p.Width-=border;
-                    }
+                    p.Width=core;
                     p.Color=fill;
                     g.DrawLine(p,Left,y,x,y);
                 }
             }
             if(seek && reveal>0){
                 float r=2+2.25f*reveal;
-                if(outline)using(var edge=new SolidBrush(card.Ink((int)(255*reveal))))
+                if(outline)using(var edge=new SolidBrush(Color.FromArgb((int)(255*reveal),rail)))
                     g.FillEllipse(edge,x-r-1,y-r-1,2*r+2,2*r+2);
                 using(var thumb=new SolidBrush(Color.FromArgb((int)(255*reveal),fill)))
                     g.FillEllipse(thumb,x-r,y-r,2*r,2*r);
@@ -386,7 +407,7 @@ namespace Glasshouse.Music {
             public Track Song;
             public Bitmap Pixels;
             public Color Ink;
-            public float Label,Dim,Reserve;
+            public float Dim,Reserve;
             public void Dispose(){if(Pixels!=null)Pixels.Dispose();}
         }
         // At most two pages intersect the viewport. Repaint a slot only on a visual change.
@@ -396,7 +417,10 @@ namespace Glasshouse.Music {
             foreach(var c in cache){c.Dispose();c.Pixels=null;c.Song=null;}
         }
         internal const string EmptyHint="Play something in Spotify, a browser or any media app";
-        static void Empty(Graphics g,GlassCard card){
+        // Set when Windows refuses access, so a fault never looks like silence.
+        internal string Problem;
+        internal const string RetryHint="Turn Music off and on to try again";
+        void Empty(Graphics g,GlassCard card){
             using(var pen=new Pen(card.Ink(WidgetKit.Secondary),WidgetKit.Stroke)){
                 pen.LineJoin=LineJoin.Round;pen.StartCap=pen.EndCap=LineCap.Round;
                 var saved=g.Save();g.TranslateTransform(Width/2-12,32);
@@ -406,14 +430,34 @@ namespace Glasshouse.Music {
             using(var format=WidgetKit.Line())
             using(var ink=new SolidBrush(card.Ink(WidgetKit.Primary))){
                 format.Alignment=StringAlignment.Center;
-                g.DrawString("Nothing playing",card.Fonts.Get(16,WidgetKit.Regular),ink,new RectangleF(Pad,63,Width-2*Pad,24),format);
+                g.DrawString(Problem==null?"Nothing playing":"Music unavailable",card.Fonts.Get(16,WidgetKit.Regular),ink,new RectangleF(Pad,63,Width-2*Pad,24),format);
                 ink.Color=card.Ink(WidgetKit.Secondary);
                 format.FormatFlags=StringFormatFlags.LineLimit;
-                g.DrawString(EmptyHint.Replace(" or any","\nor any"),card.Fonts.Get(WidgetKit.Caption,WidgetKit.Regular),
+                g.DrawString(Problem==null?EmptyHint.Replace(" or any","\nor any"):Problem+"\n"+RetryHint,card.Fonts.Get(WidgetKit.Caption,WidgetKit.Regular),
                     ink,new RectangleF(Pad,89,Width-2*Pad,38),format);
             }
         }
-        void Page(Graphics g,GlassCard card,Track song,float dim,Color ink,float badge){
+        void FooterLine(Graphics g,GlassCard card,Track song,bool label,float offset,float opacity,double age,bool once){
+            if(opacity<=0)return;
+            var box=FooterBox;box.Y+=offset;
+            var font=card.Fonts.GetStyle(WidgetKit.Caption,label?FontStyle.Italic:FontStyle.Regular);
+            lines.Draw(g,label?labelCaption:song.Album,font,card.Ink((int)((label?194:SecondaryAlpha)*opacity)),
+                box,maxAge:Math.Max(0,age),once:once);
+        }
+        void DrawFooter(Graphics g,GlassCard card,Track song,double ms){
+            bool current=song==Current && !Sliding;
+            bool both=current && HasLabel && !String.IsNullOrWhiteSpace(song.Album);
+            var box=FooterBox;
+            var clip=g.Save();g.SetClip(box,CombineMode.Intersect);
+            if(current && Rotation.Rolling){
+                float p=(float)Rotation.Position,alpha=Math.Min(1,p);
+                float travel=WidgetKit.Caption+4;
+                FooterLine(g,card,song,!Rotation.Label,-p*travel,1-alpha,ms-Rotation.PreviousStart,true);
+                FooterLine(g,card,song,Rotation.Label,(1-p)*travel,alpha,ms-Rotation.Start,true);
+            }else FooterLine(g,card,song,current && Rotation.Label,0,1,ms-Rotation.Start,both);
+            g.Restore(clip);
+        }
+        void Page(Graphics g,GlassCard card,Track song,float dim,Color ink,float badge,double ms){
             if(song.Empty){Empty(g,card);return;}
             Cover(g,song,card.Scale,dim);
             float left=Pad+Side(song)+16;
@@ -424,25 +468,30 @@ namespace Glasshouse.Music {
                 new RectangleF(left,SourceY-12,space,24),false,covered);
             lines.Draw(g,song.Artist,card.Fonts.Get(WidgetKit.Body,WidgetKit.Regular),card.Ink(ArtistAlpha),
                 new RectangleF(left,Footer(song)?41:44,Right-left,20));
-            if(!Footer(song))return;
-            var footer=new RectangleF(Pad,WidgetKit.Footer-11,(PageCount>1?209:Right)-Pad,22);
-            float label=song==Current && HasLabel?LabelAlpha:0;
-            var caption=card.Fonts.Get(WidgetKit.Caption,WidgetKit.Regular);
-            if(label<1)lines.Draw(g,song.Album,caption,card.Ink((int)(SecondaryAlpha*(1-label))),footer);
-            if(label>0)lines.Draw(g,RecordLabel,caption,card.Ink((int)(SecondaryAlpha*label)),footer);
+            if(Footer(song))DrawFooter(g,card,song,ms);
         }
         public bool Draw(GlassCard card,double ms,Playback state,double progress,float morph,
                          MusicInteraction ui,int focus,double hoverAge,double sampledFraction){
             float reveal=ui.Reveal.Value,dim=ui.Dim.Value;
             Color ink=card.Ink(WidgetKit.Primary-(int)(12*dim));
-            lines.Begin(Sliding?-1:hoverAge);
+            lines.Begin(Sliding || !state.Playing || Reduced?-1:hoverAge);
             using(var g=Graphics.FromImage(card.Content)){
                 g.Clear(Color.Transparent);card.ClipGlass(g,motion.GlassZoom(ms));card.Setup(g);
                 if(dim>0)using(var veil=new SolidBrush(Color.FromArgb((int)(Veil(card.Light)*dim),Color.Black)))
                     g.FillRectangle(veil,0,0,Width,card.Height);
                 float badge=Current.Empty?0:Source.Width(g,card);
+                if(!Sliding && !Current.Empty){
+                    bool album=!String.IsNullOrWhiteSpace(Current.Album);
+                    double read=0,loop=0;
+                    if(album && HasLabel && state.Playing && !Reduced && hoverAge>=0){
+                        var font=card.Fonts.GetStyle(WidgetKit.Caption,Rotation.Label?FontStyle.Italic:FontStyle.Regular);
+                        read=lines.ReadTime(g,Rotation.Label?labelCaption:Current.Album,font,FooterBox.Width,out loop);
+                    }
+                    Rotation.Update(ms,album,HasLabel,state.Playing,!Reduced,FooterHover,read,hoverAge<0?Double.MaxValue:hoverAge,loop);
+                    lines.WakeAfter(Rotation.Delay);
+                }
                 double position=Offset(ms);
-                if(!Sliding)Page(g,card,Current,dim,ink,badge);
+                if(!Sliding)Page(g,card,Current,dim,ink,badge,ms);
                 else{
                     if(strip==null || cache[0].Pixels.Size!=card.Frame.Size){
                         ClearStrip();strip=new PagePixels(card.Frame.Size);
@@ -454,11 +503,11 @@ namespace Glasshouse.Music {
                         if(!pages.TryGetValue(slot,out song))song=Current;
                         var c=cache[slot&1];
                         float reserve=badge+Source.Reveal*Source.Reserve(g,card);
-                        if(c.Song==song && c.Label==LabelAlpha && c.Dim==dim && c.Ink==ink && c.Reserve==reserve)return c.Pixels;
-                        c.Song=song;c.Label=LabelAlpha;c.Ink=ink;c.Dim=dim;c.Reserve=reserve;
+                        if(c.Song==song && c.Dim==dim && c.Ink==ink && c.Reserve==reserve)return c.Pixels;
+                        c.Song=song;c.Dim=dim;c.Ink=ink;c.Reserve=reserve;
                         using(var canvas=Graphics.FromImage(c.Pixels)){
                             canvas.Clear(Color.Transparent);card.Setup(canvas);
-                            Page(canvas,card,song,dim,ink,badge);
+                            Page(canvas,card,song,dim,ink,badge,ms);
                         }
                         return c.Pixels;
                     });
@@ -479,7 +528,7 @@ namespace Glasshouse.Music {
                 using(var g=Graphics.FromImage(card.Frame))g.DrawImageUnscaled(card.Content,0,0);
             }else card.Compose();
             lines.End();
-            return lines.Moving;
+            return lines.Moving || (!Sliding && Rotation.Rolling);
         }
     }
 }

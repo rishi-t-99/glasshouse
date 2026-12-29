@@ -1,9 +1,9 @@
-param([switch]$MusicBenchmark,[switch]$EmptyIdle,[switch]$Panels,[switch]$LabelProbe,[string]$OutputFolder=(Join-Path $PSScriptRoot 'test-output'))
+param([switch]$MusicBenchmark,[switch]$EmptyIdle,[switch]$Panels,[switch]$LabelProbe,[switch]$Labels,[switch]$MusicStyle,[switch]$Rotation,[string]$OutputFolder=(Join-Path $PSScriptRoot 'test-output'))
 $ErrorActionPreference='Stop'
 $folder=(New-Item -ItemType Directory -Path $OutputFolder -Force).FullName
 $compiler="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $root=Split-Path -Parent $PSScriptRoot
-$src=foreach($dir in 'Engine','Countdown','Music','Tests'){
+$src=foreach($dir in 'Engine','App','Countdown','Music','Tests'){
     (Get-ChildItem -LiteralPath "$root\$dir" -File -Filter '*.cs' | Where-Object Name -ne 'Program.cs').FullName
 }
 $mediaRefs = & "$root\Music\References.ps1"
@@ -18,6 +18,12 @@ if($LabelProbe){
 if($LASTEXITCODE){throw 'Check compilation failed'}
 Push-Location -LiteralPath $folder
 try {
-    if ($EmptyIdle) { & .\Verify.exe --empty-idle } elseif ($Panels) { & .\Verify.exe --panels } elseif ($MusicBenchmark) { & .\Verify.exe --music-benchmark } else { & .\Verify.exe }
+    if ($Rotation) { & .\Verify.exe --rotation }
+    elseif ($MusicStyle) { & .\Verify.exe --music-style }
+    elseif ($Labels) { & .\Verify.exe --labels }
+    elseif ($EmptyIdle) { & .\Verify.exe --empty-idle }
+    elseif ($Panels) { & .\Verify.exe --panels }
+    elseif ($MusicBenchmark) { & .\Verify.exe --music-benchmark }
+    else { & .\Verify.exe }
     if($LASTEXITCODE){throw 'Off-screen rendering checks failed'}
 }finally{Pop-Location}

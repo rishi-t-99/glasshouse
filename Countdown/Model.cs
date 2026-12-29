@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 
 public sealed class Countdown {
@@ -79,26 +80,69 @@ sealed class Store {
     public Settings Load(){
         if(!File.Exists(file))return Settings.Sample();
         previous=File.ReadAllText(file);
-        using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(previous))){
+        return Parse(previous);
+    }
+    Settings Parse(string text){
+        using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(text))){
             Settings s=(Settings)codec.ReadObject(stream);
             if(s==null||s.items==null)throw new InvalidDataException("Invalid countdown list.");
             foreach(var c in s.items){if(c==null||String.IsNullOrEmpty(c.title))throw new InvalidDataException("Invalid event."); c.Local();}
             s.index=Math.Max(0,Math.Min(s.items.Count-1,s.index));return s;
         }
     }
-    public void Save(Settings s){
-        Directory.CreateDirectory(Path.GetDirectoryName(file));
+    static bool Damaged(Exception e){
+        return e is SerializationException || e is InvalidDataException || e is ArgumentException ||
+            e is FormatException || e is System.Xml.XmlException;
+    }
+    // An unreadable event list must not stop the app from opening. Keep a copy
+    // of the damaged file, then use the last good backup or start fresh.
+    // Access errors still propagate, since the events themselves may be fine.
+    public Settings LoadOrRecover(out string notice){
+        notice=null;
+        try{return Load();}
+        catch(Exception e){
+            if(!Damaged(e))throw;
+            Log.Error("Reading countdowns",e);
+        }
+        string name=Path.GetFileName(file)+".damaged-"+DateTime.Now.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture);
+        File.Copy(file,Path.Combine(Folder,name),true);
+        Settings recovered=null;
+        foreach(string backup in new[]{Backup,Original}){
+            if(!File.Exists(backup))continue;
+            try{recovered=Parse(File.ReadAllText(backup));break;}
+            catch(Exception e){if(!Damaged(e) && !(e is IOException) && !(e is UnauthorizedAccessException))throw;}
+        }
+        notice="Your countdown list was damaged and could not be read.\n\n"+
+            (recovered!=null?"Glasshouse restored the last backup. Your most recent change may be missing.":
+                "There was no backup to restore, so Glasshouse started a new list.")+
+            "\n\nThe damaged file was kept as "+name+" in\n"+Folder;
+        recovered=recovered??Settings.Sample();
+        // Replace the damaged file without letting it overwrite the good backup.
+        Write(Encode(recovered),null);
+        return recovered;
+    }
+    string Backup {get{return file+".bak";}}
+    string Original {get{return file+".before-native";}}
+    string Encode(Settings s){
         using(var stream=new MemoryStream()){
             codec.WriteObject(stream,s);
-            string next=Encoding.UTF8.GetString(stream.ToArray());
-            if(next==previous)return;
-            if((File.Exists(file)?File.ReadAllText(file):null)!=previous)
-                throw new IOException("Countdowns changed in another window. Quit Glasshouse and reopen it to load those changes.");
-            string tmp=file+".native.tmp";
-            File.WriteAllText(tmp,next,new UTF8Encoding(false));
-            if(previous!=null)File.Replace(tmp,file,File.Exists(file+".before-native")?null:file+".before-native");
-            else File.Move(tmp,file);
-            previous=next;
+            return Encoding.UTF8.GetString(stream.ToArray());
         }
+    }
+    void Write(string next,string backup){
+        string tmp=file+".native.tmp";
+        File.WriteAllText(tmp,next,new UTF8Encoding(false));
+        if(File.Exists(file))File.Replace(tmp,file,backup);
+        else File.Move(tmp,file);
+        previous=next;
+    }
+    public void Save(Settings s){
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        string next=Encode(s);
+        if(next==previous)return;
+        if((File.Exists(file)?File.ReadAllText(file):null)!=previous)
+            throw new IOException("Countdowns changed in another window. Quit Glasshouse and reopen it to load those changes.");
+        // The first save keeps the original file. Later saves keep the version before this one.
+        Write(next,File.Exists(Original)?Backup:Original);
     }
 }

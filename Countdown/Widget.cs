@@ -6,38 +6,36 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using Microsoft.Win32;
 using System.Collections.Generic;
 
 sealed partial class Widget:Form {
     readonly Settings state;
-    readonly string glassFile;
+    readonly Shell shell;
+    readonly bool ownsShell;
     GlassStyle glassStyle;
     Preferences prefs;
     float monitorScale=1;
     Point? sizeAnchor;
     Size anchorSize;
     float anchorScale;
-    GlassOptions options;
     public int GlassPasses{get{return frost.MainBlurs;}}
     public int CropCount{get{return frost.Captures;}}
     public string Renderer{get{return face.Renderer;}}
     public bool PerMonitor{get{return frost.PerMonitor;}}
     readonly Store store;
     readonly TypeKit fonts;
-    readonly Frost frost=new Frost();
+    readonly Frost frost;
     readonly Timer alarm=new Timer();
     readonly WallpaperWatcher wallpaper;
     Point glassAt;
     bool dragging;
-    readonly NotifyIcon tray;
     GlassMenu menu;
     readonly List<MenuEntry> commands=new List<MenuEntry>();
     readonly bool testing;
     Face face;
     Surface surface;
     Editor editor;
-    bool hover,ready,closing,pagerFocus,revealing;
+    bool hover,ready,closing,cleaned,pagerFocus,revealing;
     readonly Fade hoverFade=new Fade();
     readonly Marquee titles;
     double titleAt;
@@ -51,6 +49,7 @@ sealed partial class Widget:Form {
         titles.End();
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys keys){
+        RestartCycle();
         int dir=Pager.Direction(keys);
         if(ready && state.items.Count>1 && dir!=0){pagerFocus=true;Step(dir);return true;}
         if(keys==Keys.Apps){OpenMenu(PointToScreen(new Point(Width/2,Height/2)));return true;}
@@ -67,23 +66,25 @@ sealed partial class Widget:Form {
     public int Interval{get{return alarm.Enabled?alarm.Interval:0;}}
     public Size PixelSize{get{return face.Frame.Size;}}
     public bool Sampled{get{return frost.Loaded;}}
-    const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
-    static string StartupPath(){return "\""+Application.ExecutablePath+"\"";}
-    public Widget(Settings settings,Store storage,TypeKit type,bool test){
+    // Tests have no running application, so they create private shared services.
+    public Widget(Settings settings,Store storage,TypeKit type,bool test):this(settings,storage,type,new Shell(settings,storage,type,test),test){
+        ownsShell=true;shell.Attach(this);
+    }
+    public Widget(Settings settings,Store storage,TypeKit type,Shell host):this(settings,storage,type,host,false){}
+    Widget(Settings settings,Store storage,TypeKit type,Shell host,bool test){
+        shell=host;frost=host.Frost;wallpaper=host.Wallpaper;
         titles=new Marquee(delegate{if(ready && !closing && !dragging)Redraw(false);});
         titleAt=Clock;
         state=settings;store=storage;fonts=type;testing=test;
-        glassFile=Path.Combine(test ? Environment.CurrentDirectory :
-            storage.Folder,"glass.txt");
-        prefs=Preferences.Read(glassFile,state.@lock,state.top);
+        prefs=host.Choices;
         glassStyle=prefs.Style;
-        Desktop.Reduced=prefs.Reduced;Desktop.Limit=prefs.Limit;
         animateEnabled=Desktop.Animations;
-        Text="Glasshouse";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;
+        Text="Glasshouse Countdown";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;
         AutoScaleMode=AutoScaleMode.None;StartPosition=FormStartPosition.Manual;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint,true);
         Location=InitialLocation();
+        cycleTimer.Tick+=delegate{ScheduleCycle(true);};
         alarm.Tick+=delegate{
             var c=state.Current();
             long now=Countdown.Now;
@@ -92,18 +93,6 @@ sealed partial class Widget:Form {
             }else Redraw(true);
         };
         display=new DisplayFrames(this,Animate);
-        wallpaper=new WallpaperWatcher(this,frost,delegate{
-            if(closing)return;
-            Rebuild(true);
-            RefreshCompanion();
-            foreach(var panel in new GlassPanel[]{options,editor,menu})
-                if(panel!=null && !panel.IsDisposed)panel.RefreshWallpaper();
-        });
-        tray=new NotifyIcon{Text="Glasshouse countdown",Icon=Icon,Visible=!test};
-        tray.MouseClick+=delegate(object sender,MouseEventArgs e){
-            if(e.Button==MouseButtons.Right)OpenMenu(Cursor.Position);
-            else if(e.Button==MouseButtons.Left)Edit(false);
-        };
     }
     protected override bool ShowWithoutActivation{get{return true;}}
     protected override CreateParams CreateParams {
@@ -124,8 +113,7 @@ sealed partial class Widget:Form {
     void Clamp(){Location=Constrain(Location,Screen.FromControl(this).WorkingArea);}
     protected override void OnLoad(EventArgs e){
         base.OnLoad(e);
-        wallpaper.Watch(Frost.ThemeFolder);
-        frost.Reload();
+        shell.StartWallpaper();
         ResetSurface();
         if(state.pos==null)Location=new Point(Screen.PrimaryScreen.WorkingArea.Right-Width-20,Screen.PrimaryScreen.WorkingArea.Top+24);
         else if(prefs.Snap){
@@ -137,7 +125,7 @@ sealed partial class Widget:Form {
     }
     protected override void OnShown(EventArgs e){
         base.OnShown(e);Desktop.Layer(Handle,state.top,prefs.Normal);
-        if(!testing)RestoreCompanion();
+        RestartCycle();
     }
     static float FitScale(float dpi,float zoom,Rectangle work){
         return Math.Min(dpi*zoom,Math.Min(work.Width/(float)Face.W,work.Height/(float)Face.H));
@@ -181,14 +169,19 @@ sealed partial class Widget:Form {
         // Check the actual source even if no WM_SETTINGCHANGE ever arrived.
         bool changed=frost.Reload(false);
         if(changed || Location!=glassAt)Rebuild(changed);
-        if(changed)RefreshCompanion();
+        if(changed)shell.RefreshOthers(this);
     }
     protected override void WndProc(ref Message m){
         if(ready&&!closing){
             if(m.Msg==DisplayFrames.Pulse){display.Dispatch();return;}
             if(m.Msg==0x112 && ((int)m.WParam&0xfff0)==0xf020)return;
-            if(m.Msg==0x1e || (m.Msg==0x218 && (m.WParam.ToInt64()==18||m.WParam.ToInt64()==7)))Redraw(false);
-            if(m.Msg==0x1a)MotionPreference(Desktop.Animations);
+            if(m.Msg==0x1e){Redraw(false);ScheduleCycle(false);}
+            if(m.Msg==0x218 && (m.WParam.ToInt64()==18||m.WParam.ToInt64()==7)){Redraw(false);RestartCycle();}
+            if(m.Msg==0x1a){
+                bool before=animateEnabled;MotionPreference(Desktop.Animations);
+                if(before!=animateEnabled)RestartCycle();
+            }
+            if(m.Msg==0x100 || m.Msg==0x104 || m.Msg==0x20e)RestartCycle();
             wallpaper.Notify(m.Msg,m.WParam);
             if(m.Msg==0x7e && !dragging){
                 var work=Screen.FromControl(this).WorkingArea;
@@ -202,13 +195,11 @@ sealed partial class Widget:Form {
                 frost.DpiChanged(Screen.FromControl(this).Bounds,monitorScale);
                 Clamp();Rebuild();return;
             }
-            if(m.Msg==0x8123){Edit(false);return;}
         }
         base.WndProc(ref m);
     }
     void Save(){
-        if(testing)return;
-        try{store.Save(state);}catch(Exception e){MessageBox.Show(e.Message,"Glasshouse could not save",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+        shell.SaveState();
     }
     void Redraw(bool tick){
         if(!ready||closing)return;
@@ -236,17 +227,17 @@ sealed partial class Widget:Form {
         base.OnMouseMove(e);if(!ready)return;
         if(dragging)return;
         int z=Zone(e.Location);
-        if(!hover){
-            hover=true;if(prefs.Marquee==1)titleAt=Clock;ClearPages();Redraw(false);
-        }
+        if(!hover)EnterCountdown();
         if(activeZone!=z){activeZone=z;Cursor=z>0?Cursors.Hand:state.@lock?Cursors.Default:Cursors.SizeAll;}
     }
     protected override void OnMouseLeave(EventArgs e){
-        base.OnMouseLeave(e);if(!hover||dragging)return;
-        hover=false;activeZone=-1;ClearPages();Redraw(false);
+        base.OnMouseLeave(e);if(dragging)return;
+        if(hover){hover=false;activeZone=-1;ClearPages();Redraw(false);}
+        RestartCycle();
     }
     protected override void OnMouseDown(MouseEventArgs e){
         base.OnMouseDown(e);if(!ready)return;
+        cycleTimer.Stop();
         if(pagerFocus){pagerFocus=false;Redraw(false);}
         int z=Zone(e.Location);
         suppressRelease=false;
@@ -254,6 +245,7 @@ sealed partial class Widget:Form {
     }
     protected override void OnMouseUp(MouseEventArgs e){
         base.OnMouseUp(e);
+        RestartCycle();
         if(dragging){EndMove();return;}
         if(suppressRelease){suppressRelease=false;return;}
         if(e.Button==MouseButtons.Right){OpenMenu(Cursor.Position);return;}
@@ -275,6 +267,9 @@ sealed partial class Widget:Form {
         StopAnimation();c.detail=!c.detail;Save();Redraw(false);
     }
     public void Step(int dir){
+        Navigate(dir,true);RestartCycle();
+    }
+    void Navigate(int dir,bool manual){
         if(dir==0 || state.items.Count<2)return;
         if(animateEnabled){
             double ms=Clock;
@@ -282,7 +277,7 @@ sealed partial class Widget:Form {
             pages.Step(dir,ms);
         }
         state.Step(dir);titleAt=Clock;
-        Save();
+        if(manual)Save();
         Redraw(false);
     }
     void ChangeGlass(GlassStyle style){
@@ -306,63 +301,11 @@ sealed partial class Widget:Form {
         if(menu!=null)menu.ApplyAppearance(style);
         Rebuild();
     }
-    void PreviewPreferences(Preferences next){
-        bool layer=next.Normal!=prefs.Normal || state.top!=next.Top;
-        bool motion=prefs.Reduced!=next.Reduced;
-        prefs=next;
-        Desktop.Limit=prefs.Limit;Desktop.Reduced=prefs.Reduced;
-        if(motion)MotionPreference(Desktop.Animations);
-        state.@lock=prefs.Locked;state.top=prefs.Top;
-        if(layer)Desktop.Layer(Handle,state.top,prefs.Normal);
-        ChangeGlass(prefs.Style);
-        RefreshCompanion();
-    }
-    bool Startup(out bool available){
-        available=true;
-        if(testing)return false;
-        try{return String.Equals(Registry.GetValue(@"HKEY_CURRENT_USER\"+RunKey,"Glasshouse","") as string,StartupPath(),StringComparison.OrdinalIgnoreCase);}
-        catch(System.Security.SecurityException){}catch(UnauthorizedAccessException){}catch(IOException){}
-        available=false;return false;
-    }
-    void SetStartup(bool on){
-        if(testing)return;
-        using(var key=Registry.CurrentUser.CreateSubKey(RunKey)){
-            if(on)key.SetValue("Glasshouse",StartupPath());else key.DeleteValue("Glasshouse",false);
-        }
-    }
-    void SavePreferences(){
-        try{prefs.Write(glassFile);}
-        catch(Exception e){MessageBox.Show(e.Message,"Could not save settings",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
-    }
-    void CustomizeGlass(){
-        if(options!=null){options.Activate();return;}
-        bool available;
-        prefs.Startup=Startup(out available);
-        var initial=prefs;
-        sizeAnchor=Location;anchorSize=Size;anchorScale=face.Scale;
-        var screen=Screen.FromControl(this);
-        float dpi=Math.Min(monitorScale,Math.Min(screen.WorkingArea.Width/400f,screen.WorkingArea.Height/498f));
-        using(options=new GlassOptions(initial,dpi,PreviewPreferences,fonts,frost,Face.Accent(state.Current()),available)){
-            options.ExtraLabel="Music";options.ExtraEnabled=companion!=null;
-            options.ShowNear(Bounds,screen.WorkingArea);
-            if(options.ShowDialog()==DialogResult.OK){
-                PreviewPreferences(options.Choices);
-                bool musicOnly=options.ExtraEnabled!=(companion!=null) && initial.Equals(prefs) && Location==sizeAnchor.Value;
-                SetMusic(options.ExtraEnabled);
-                if(available && initial.Startup!=prefs.Startup){
-                    try{SetStartup(prefs.Startup);}
-                    catch(Exception e){prefs.Startup=initial.Startup;MessageBox.Show(e.Message,"Startup setting");}
-                }
-                if(Location!=sizeAnchor.Value)state.pos=new Position{x=Left,y=Top};
-                if(!musicOnly)SavePreferences();
-                if(initial.Locked!=prefs.Locked || initial.Top!=prefs.Top || Location!=sizeAnchor.Value)Save();
-            }else PreviewPreferences(initial);
-        }
-        options=null;sizeAnchor=null;anchorSize=Size.Empty;
-    }
+    void PreviewPreferences(Preferences next){shell.Preview(next);}
     void Edit(bool add){
-        if(options!=null){options.Activate();return;}
+        if(shell.SettingsOpen())return;
         if(editor!=null){editor.Activate();return;}
+        cycleTimer.Stop();
         Countdown c=add?null:state.Current();
         var r=Screen.FromControl(this).WorkingArea;
         using(editor=new Editor(c,fonts,Icon,monitorScale,glassStyle,frost,r.Size)){
@@ -376,89 +319,62 @@ sealed partial class Widget:Form {
                 Save();Rebuild();
             }
         }
-        editor=null;
+        editor=null;RestartCycle();
     }
-    void Item(string text,Action action,bool check=false){
-        commands.Add(new MenuEntry{Title=text,Checked=check,Invoke=action});
-    }
-    void OpenMenu(Point anchor){
+    public void OpenMenu(Point anchor){
         if(closing)return;
-        if(options!=null){options.Activate();return;}
+        if(shell.SettingsOpen())return;
         if(editor!=null){editor.Activate();return;}
         if(menu!=null)menu.Close();
         if(hover){hover=false;activeZone=-1;ClearPages();Redraw(false);}
         MakeMenu();
+        cycleTimer.Stop();
         var screen=Screen.FromPoint(anchor);
         float scale=monitorScale;
         if(screen.Bounds!=Screen.FromControl(this).Bounds)scale=GlassPanel.ScaleAt(anchor,scale);
+        scale=GlassMenu.Fit(commands,fonts,screen.WorkingArea,scale);
         var popup=new GlassMenu(new List<MenuEntry>(commands),fonts,frost,scale,glassStyle,Face.Accent(state.Current()));
         menu=popup;
-        popup.FormClosed+=delegate{if(menu==popup)menu=null;};
+        popup.FormClosed+=delegate{if(menu==popup){menu=null;RestartCycle();}};
         popup.PositionAt(anchor,screen.WorkingArea);
         popup.Show();
     }
-    void Layer(bool top,bool normal=false){
-        prefs.Top=state.top=top;prefs.Normal=normal;
-        Desktop.Layer(Handle,top,normal);
-        RefreshCompanion();
-        if(!testing){SavePreferences();Save();}
-        Rebuild();
-    }
-    public void CheckLayers(){if(testing){Layer(true);Layer(false);}}
+    public void CheckLayers(){if(testing){shell.Layer(true);shell.Layer(false);}}
     void MakeMenu(){
         commands.Clear();
-        Item("New countdown",delegate{Edit(true);});
-        if(state.Current()!=null){
-            Item("Edit countdown",delegate{Edit(false);});
-            Item(state.Current().detail?"Show days":"Show live time",Toggle);
+        var current=state.Current();
+        commands.Add(new MenuEntry{Title="New countdown",Icon=Glyph.Plus,Invoke=delegate{Edit(true);}});
+        if(current!=null){
+            commands.Add(new MenuEntry{Title="Edit countdown",Icon=Glyph.Edit,Invoke=delegate{Edit(false);}});
+            commands.Add(new MenuEntry{Title=current.detail?"Show days":"Show live time",Icon=Glyph.Clock,Invoke=Toggle});
         }
         commands.Add(new MenuEntry());
-        SharedCommands(false);
+        commands.Add(new MenuEntry{Title="Auto cycle",Icon=Glyph.Repeat,Items=CycleMenu,Widest="Every 60s",
+            Value=delegate{return prefs.AutoCycle?"Every "+prefs.SwitchSeconds+"s":"Off";}});
+        var scroll=shell.ScrollSwitch();scroll.Icon=Glyph.Text;
+        commands.Add(scroll);
+        commands.AddRange(shell.WidgetCommands(this));
     }
-    List<MenuEntry> MusicMenu(){
-        commands.Clear();
-        Item("Auto follow",delegate{FollowMode(false);},!prefs.Manual);
-        Item("Manual",delegate{FollowMode(true);},prefs.Manual);
-        Item("Hide when nothing is playing",delegate{
-            prefs.HideEmpty=!prefs.HideEmpty;RefreshCompanion();SavePreferences();
-        },prefs.HideEmpty);
-        commands.Add(new MenuEntry());
-        SharedCommands(true);
-        return new List<MenuEntry>(commands);
+    // Alt+F4 or an external close request quits the application, as before.
+    protected override void OnFormClosing(FormClosingEventArgs e){
+        base.OnFormClosing(e);
+        if(!testing && !closing && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;BeginInvoke((Action)shell.Quit);}
     }
-    void FollowMode(bool manual){
-        prefs.Manual=manual;RefreshCompanion();SavePreferences();
+    void Cleanup(){
+        if(cleaned)return;
+        cleaned=closing=true;ready=false;
+        if(dragClock!=null)dragClock.Dispose();
+        cycleTimer.Dispose();alarm.Dispose();DisposeMotion();
+        titles.Dispose();if(menu!=null)menu.Close();
+        if(face!=null)face.Dispose();if(surface!=null)surface.Dispose();
+        if(ownsShell)shell.Dispose();
     }
-    void SharedCommands(bool music){
-        Item("Settings...",CustomizeGlass);
-        Item("Scroll long text",delegate{
-            prefs.Marquee=prefs.Marquee==2?0:2;
-            titleAt=Clock;Redraw(false);RefreshCompanion();SavePreferences();
-        },prefs.Marquee!=2);
-        Item("Lock position",delegate{prefs.Locked=state.@lock=!state.@lock;RefreshCompanion();Save();},state.@lock);
-        Item("Normal",delegate{Layer(false,true);},prefs.Normal);
-        Item("Desktop only",delegate{Layer(false);},!state.top&&!prefs.Normal);
-        Item("Always on top",delegate{Layer(true);},state.top);
-        if(!music)Item("Reset position",delegate{state.pos=null;Location=InitialLocation();Clamp();Save();FinishMove();});
-        commands.Add(new MenuEntry());
-        bool canEditStartup;
-        bool on=Startup(out canEditStartup);
-        Item("Start with Windows",delegate{
-            try{SetStartup(!on);}
-            catch(Exception e){MessageBox.Show(e.Message,"Startup setting");}
-        },on);
-        commands[commands.Count-1].Enabled=canEditStartup;
-        Item("Music",delegate{SetMusic(companion==null);},companion!=null);
-        Item("Quit Glasshouse",Close);
+    protected override void Dispose(bool disposing){
+        if(disposing)Cleanup();
+        base.Dispose(disposing);
     }
     protected override void OnFormClosed(FormClosedEventArgs e){
-        closing=true;ready=false;
-        if(companion!=null)companion.Dispose();
-        wallpaper.Dispose();
-        if(dragClock!=null)dragClock.Dispose();
-        alarm.Dispose();DisposeMotion();
-        titles.Dispose();tray.Visible=false;tray.Dispose();if(menu!=null)menu.Close();
-        if(face!=null)face.Dispose();if(surface!=null)surface.Dispose();frost.Dispose();
+        Cleanup();
         base.OnFormClosed(e);
     }
 }

@@ -90,10 +90,12 @@ sealed partial class Widget {
         if(!testing)return;
         var work=Screen.FromControl(this).WorkingArea;
         MakeMenu();
-        VerifyMotion(commands.Count==15 && commands[4].Title=="Settings..." && commands[13].Title=="Music" && commands[14].Title=="Quit Glasshouse","menu command list");
+        VerifyMotion(commands.Count==13 && commands[4].Title=="Auto cycle" && commands[5].Title=="Scroll long text" &&
+            commands[6].Title=="Position" && commands[7].Title=="Hide Countdown" && commands[9].Title=="Manage widgets..." &&
+            commands[10].Title=="Settings..." && commands[12].Title=="Quit Glasshouse","menu command list");
         bool called=false;
         commands[0].Invoke=delegate{called=true;};
-        commands[12].Enabled=false;
+        commands[10].Enabled=false;
         using(var popup=new GlassMenu(commands,fonts,frost,face.Scale,glassStyle,Face.Accent(state.Current()))){
             foreach(var x in new[]{work.Left,work.Right-1})foreach(var y in new[]{work.Top,work.Bottom-1}){
                 popup.PositionAt(new Point(x,y),work);
@@ -104,15 +106,14 @@ sealed partial class Widget {
             VerifyMotion(popup.Visible,"popup stays open after fade");
             // A real mouse move can select a row during the opening animation.
             popup.HandleKey(Keys.Home);popup.HandleKey(Keys.Up);
-            VerifyMotion(popup.Selected==14,"wrap from first to last");
+            VerifyMotion(popup.Selected==12,"wrap from first to last");
             popup.HandleKey(Keys.Up);
-            VerifyMotion(popup.Selected==13,"music entry");
-            popup.HandleKey(Keys.Up);
-            VerifyMotion(popup.Selected==10,"wrap and skip unavailable startup option");
+            VerifyMotion(popup.Selected==9,"skip unavailable settings and separator");
             popup.HandleKey(Keys.Home);
             for(int i=0;i<3;i++)popup.HandleKey(Keys.Down);
             VerifyMotion(popup.Selected==4,"skip separator");
             using(var b=popup.Snapshot())b.Save("menu.png",ImageFormat.Png);
+            CheckSubmenu(popup,work);
             popup.HandleKey(Keys.Home);popup.HandleKey(Keys.Enter);
             VerifyMotion(called && !popup.Visible,"menu activation");
         }
@@ -129,6 +130,32 @@ sealed partial class Widget {
 }
 
 sealed partial class Widget {
+    void CheckSubmenu(GlassMenu popup,Rectangle work){
+        var saved=prefs;
+        popup.HandleKey(Keys.Right);
+        VerifyMotion(popup.Child!=null && popup.Child.Selected==0 && work.Contains(popup.Child.Bounds),"open submenu from keyboard");
+        popup.HandleKey(Keys.Space);
+        VerifyMotion(prefs.AutoCycle!=saved.AutoCycle && popup.Visible && popup.Child!=null,"switch applies and stays open");
+        popup.HandleKey(Keys.Down);
+        VerifyMotion(popup.Child.Selected==2,"skip caption");
+        popup.HandleKey(Keys.Enter);
+        VerifyMotion(prefs.IdleMinutes==1,"choice applies");
+        using(var b=popup.Child.Snapshot())b.Save("submenu.png",ImageFormat.Png);
+        popup.HandleKey(Keys.Left);
+        VerifyMotion(popup.Child==null && popup.Visible && popup.Selected==4,"left returns to the menu");
+        popup.Aim(6);
+        AwaitChange(delegate{return popup.Child!=null;},"open submenu after a pause");
+        popup.Aim(9);
+        AwaitChange(delegate{return popup.Child==null;},"close submenu after a pause");
+        popup.HandleKey(Keys.P);
+        VerifyMotion(popup.Selected==6,"type to select");
+        shell.Preview(saved);
+    }
+    internal void CheckManager(){
+        if(!testing)return;
+        shell.CheckManager();
+        File.AppendAllText("metrics.txt","Submenus, live switches, type to select and widget manager passed"+Environment.NewLine);
+    }
     internal void CheckEditor(){
         var sample=Settings.Sample().Current();
         sample.title="Winter break";sample.note="Last day of classes";
@@ -210,5 +237,22 @@ sealed partial class Editor {
         SaveCountdown();AssertEditor(Result==null,"blank title");
         title.Text="New event";SaveCountdown();
         AssertEditor(Result!=null && Result.title=="New event","save new");
+    }
+}
+sealed partial class Shell {
+    internal void CheckManager(){
+        OpenManager();
+        var panel=manager;
+        if(panel==null || !panel.Visible)throw new Exception("open widget manager");
+        OpenManager();
+        if(manager!=panel)throw new Exception("one widget manager");
+        for(int i=0;i<2;i++)panel.HandleKey(Keys.Tab);
+        using(var b=panel.Snapshot())b.Save("manager.png",ImageFormat.Png);
+        panel.HandleKey(Keys.Space);
+        if(raised==null || beacon==null)throw new Exception("find a widget");
+        Lower();
+        if(raised!=null || beacon!=null)throw new Exception("restore the layer");
+        panel.HandleKey(Keys.Escape);
+        if(manager!=null)throw new Exception("close widget manager");
     }
 }

@@ -17,6 +17,7 @@ sealed partial class Widget {
     bool suppressRelease;
 
     void BeginMove(Point anchor,int limit=-1){
+        cycleTimer.Stop();
         magnet.Reset();
         if(limit<0)limit=Desktop.Limit;
         grab=anchor;
@@ -87,7 +88,7 @@ sealed partial class Widget {
         face.Compose(false);
         if(Moving)display.Request();
         state.pos=new Position{x=glassAt.X,y=glassAt.Y};
-        Save();FinishMove();
+        Save();FinishMove();RestartCycle();
     }
     protected override void OnMouseCaptureChanged(EventArgs e){
         base.OnMouseCaptureChanged(e);

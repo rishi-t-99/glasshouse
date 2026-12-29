@@ -18,7 +18,7 @@ public abstract class GlassPanel : Form {
     readonly DisplayFrames frames;
     readonly FrostFill fill=new FrostFill();
     internal bool Frosting {get{return fill.Active;}}
-    public void ApplyAppearance(GlassStyle next){
+    public virtual void ApplyAppearance(GlassStyle next){
         style=next;
         RefreshWallpaper();
     }
@@ -33,7 +33,7 @@ public abstract class GlassPanel : Form {
     Lens lens;
     bool painting;
     protected virtual void InkChanged(){}
-    public void RefreshWallpaper(){if(showing && !disposed)PaintPanel(true);}
+    public virtual void RefreshWallpaper(){if(showing && !disposed)PaintPanel(true);}
     protected override void OnLocationChanged(EventArgs e){
         base.OnLocationChanged(e);
         if(showing && !painting && !disposed)PaintPanel(true);
@@ -93,6 +93,10 @@ public abstract class GlassPanel : Form {
         int x=flipX?anchor.X-Width:anchor.X,y=flipY?anchor.Y-Height:anchor.Y;
         Location=ClampTo(new Point(x,y),work);
     }
+    // Open to one side of another panel. The popup grows from the shared edge.
+    protected void PlaceBeside(Point point,Rectangle work,bool left){
+        flipX=left;flipY=false;Location=ClampTo(point,work);
+    }
     protected Point ClampTo(Point p,Rectangle work){
         return new Point(Math.Max(work.Left,Math.Min(p.X,work.Right-Width)),
                          Math.Max(work.Top,Math.Min(p.Y,work.Bottom-Height)));
@@ -130,6 +134,13 @@ public abstract class GlassPanel : Form {
             }
             using(var ink=new SolidBrush(color))g.DrawString(text,fonts.Get(size,bold?1:0),ink,rect,format);
         }
+    }
+    // An on/off switch. The settings window draws the same shape at a larger size.
+    protected void Pill(Graphics g,RectangleF r,bool on,bool enabled=true){
+        Fill(g,r,r.Height/2,on?Color.FromArgb(enabled?255:120,Emphasis):Ink(enabled?56:34));
+        float d=r.Height-6;
+        using(var b=new SolidBrush(on&&!Light?Color.FromArgb(29,49,78):Color.White))
+            g.FillEllipse(b,on?r.Right-3-d:r.X+3,r.Y+3,d,d);
     }
     protected void Hairline(Graphics g,float x,float y,float end){
         using(var pen=new Pen(Ink(Light?44:49),1/ScaleFactor)){
@@ -227,137 +238,6 @@ public abstract class GlassPanel : Form {
             if(controls!=null)controls.Dispose();
         }
         base.Dispose(disposing);
-    }
-}
-
-public sealed class MenuEntry {
-    public string Title;
-    public Action Invoke;
-    public bool Checked;
-    public bool Enabled=true;
-    public bool Separator {get{return Title==null;}}
-}
-
-public sealed class GlassMenu : GlassPanel,IMessageFilter {
-    const int Row=28,Gap=11,Inset=6;
-    readonly int PanelWidth;
-    static int MenuWidth(List<MenuEntry> menu){
-        return menu.Exists(item=>!item.Separator && item.Title.Length>24)?248:224;
-    }
-    readonly List<MenuEntry> items;
-    int selected=-1,pressed=-1;
-    bool dismissed,watching;
-    Point lastPointer;
-    [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr window);
-    internal int Selected {get{return selected;}}
-    static int MenuHeight(List<MenuEntry> menu){
-        int h=2*Inset;
-        foreach(var item in menu)h+=item.Separator?Gap:Row;
-        return h;
-    }
-    public GlassMenu(List<MenuEntry> menu,TypeKit type,Frost map,float scale,GlassStyle appearance,Color accent)
-        :base(type,map,scale,appearance,accent,MenuWidth(menu),MenuHeight(menu),17){
-        PanelWidth=MenuWidth(menu);
-        items=menu;Text=Application.ProductName+" menu";AccessibleRole=AccessibleRole.MenuPopup;
-    }
-    public void PositionAt(Point anchor,Rectangle work){PlaceBy(anchor,work,false);}
-    protected override void OnShown(EventArgs e){
-        base.OnShown(e);
-        lastPointer=Cursor.Position;
-        Application.AddMessageFilter(this);watching=true;
-        SetForegroundWindow(Handle);Activate();
-    }
-    public bool PreFilterMessage(ref Message m){
-        if(!dismissed && (m.Msg==0x201||m.Msg==0x204||m.Msg==0x207||m.Msg==0xa1) && m.HWnd!=Handle)
-            Dismiss();
-        return false;
-    }
-    void Unwatch(){if(watching){Application.RemoveMessageFilter(this);watching=false;}}
-    protected override void Dispose(bool disposing){if(disposing)Unwatch();base.Dispose(disposing);}
-    protected override void OnDeactivate(EventArgs e){
-        base.OnDeactivate(e);
-        if(!dismissed && Visible)Dismiss();
-    }
-    void Dismiss(){
-        if(dismissed)return;
-        dismissed=true;Unwatch();Close();
-    }
-    protected override void DrawControls(Graphics g){
-        int y=Inset;
-        for(int i=0;i<items.Count;i++){
-            MenuEntry item=items[i];
-            if(item.Separator){Hairline(g,15,y+Gap/2f,PanelWidth-15);y+=Gap;continue;}
-            bool hot=selected==i && item.Enabled;
-            if(hot){
-                var r=new RectangleF(6,y,PanelWidth-12,Row);
-                Fill(g,r,8,Color.FromArgb(InitialAlpha(),Accent));
-                Outline(g,r,8,Ink(32),.7f);
-            }
-            Color text=Ink(item.Enabled?255:Contrast.MinimumInk);
-            if(item.Checked){
-                using(var p=new Pen(text,1.75f)){
-                    p.StartCap=p.EndCap=LineCap.Round;p.LineJoin=LineJoin.Round;
-                    g.DrawLines(p,new[]{new PointF(15.5f,y+14),new PointF(19,y+17.5f),new PointF(25,y+10.5f)});
-                }
-            }
-            Label(g,item.Title,new RectangleF(34,y,PanelWidth-43,Row),13.5f,text);
-            y+=Row;
-        }
-    }
-    int InitialAlpha(){return pressed==selected?36:28;}
-    int Hit(Point point){
-        var p=Local(point);
-        if(p.X<Inset||p.X>=PanelWidth-Inset)return -1;
-        int y=Inset;
-        for(int i=0;i<items.Count;i++){
-            int height=items[i].Separator?Gap:Row;
-            if(p.Y>=y && p.Y<y+height)return items[i].Enabled&&!items[i].Separator?i:-1;
-            y+=height;
-        }
-        return -1;
-    }
-    void SelectRow(int i){
-        if(selected==i)return;
-        selected=i;AccessibleName=i<0?Text:items[i].Title;PaintPanel();
-    }
-    void Execute(int i){
-        if(i<0 || !items[i].Enabled || items[i].Separator)return;
-        Action chosen=items[i].Invoke;
-        Dismiss();
-        chosen();
-    }
-    protected override void OnMouseMove(MouseEventArgs e){
-        base.OnMouseMove(e);
-        if(lastPointer==Cursor.Position)return;
-        lastPointer=Cursor.Position;
-        SelectRow(Hit(e.Location));
-    }
-    protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);SelectRow(-1);}
-    protected override void OnMouseDown(MouseEventArgs e){
-        base.OnMouseDown(e);
-        if(e.Button!=MouseButtons.Left){Dismiss();return;}
-        pressed=Hit(e.Location);SelectRow(pressed);PaintPanel();
-    }
-    protected override void OnMouseUp(MouseEventArgs e){
-        base.OnMouseUp(e);
-        int i=pressed;pressed=-1;
-        if(i>=0 && i==Hit(e.Location))Execute(i);
-        else if(!dismissed)PaintPanel();
-    }
-    internal bool HandleKey(Keys key){
-        if(key==Keys.Escape){Dismiss();return true;}
-        if(key==Keys.Enter||key==Keys.Space){Execute(selected);return true;}
-        if(key!=Keys.Up&&key!=Keys.Down&&key!=Keys.Home&&key!=Keys.End)return false;
-        int step=(key==Keys.Up||key==Keys.End)?-1:1;
-        int index=(selected<0 || key==Keys.Home || key==Keys.End)?(step>0?-1:0):selected;
-        for(int n=0;n<items.Count;n++){
-            index=(index+step+items.Count)%items.Count;
-            if(items[index].Enabled && !items[index].Separator){SelectRow(index);break;}
-        }
-        return true;
-    }
-    protected override bool ProcessCmdKey(ref Message msg,Keys keyData){
-        return HandleKey(keyData)||base.ProcessCmdKey(ref msg,keyData);
     }
 }
 

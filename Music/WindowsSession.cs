@@ -86,6 +86,11 @@ namespace Glasshouse.Music {
     sealed class WindowsSession : IDisposable {
         readonly SynchronizationContext ui=SynchronizationContext.Current;
         readonly Action<Channel,int,int,int,bool> show;
+        readonly Action<string> report;
+        // The service can be late after sign-in. Try again a few times, then stay idle.
+        static readonly int[] Retries={5000,30000,120000};
+        readonly System.Windows.Forms.Timer retry=new System.Windows.Forms.Timer();
+        int attempts;
         readonly Dictionary<Session,Channel> all=new Dictionary<Session,Channel>();
         readonly Selection selection=new Selection();
         readonly System.Windows.Forms.Timer follow=new System.Windows.Forms.Timer();
@@ -94,8 +99,10 @@ namespace Glasshouse.Music {
         Channel visible;
         int lastCount,lastIndex;
         bool disposed,enumerating;
-        public WindowsSession(Action<Channel,int,int,int,bool> callback,bool manual){
-            show=callback;selection.Manual=manual;
+        public WindowsSession(Action<Channel,int,int,int,bool> callback,Action<string> problem,bool manual){
+            show=callback;report=problem;
+            retry.Tick+=delegate{retry.Stop();if(manager==null)Start();else Sync(true);};
+            selection.Manual=manual;
             follow.Tick+=delegate{follow.Stop();Publish(null);};
         }
         public bool Manual {
@@ -148,11 +155,19 @@ namespace Glasshouse.Music {
         public async void Start(){
             try{
                 var result=await Complete(Manager.RequestAsync());
-                if(disposed || result==null)return;
+                if(disposed)return;
+                if(result==null)throw new InvalidOperationException("Windows returned no media session manager.");
                 manager=result;
                 manager.SessionsChanged+=SessionsChanged;
                 Sync(true);
-            }catch(Exception ex){Debug.WriteLine(ex.GetType());}
+            }catch(Exception ex){Failed("Connecting to Windows media controls",ex);}
+        }
+        void Failed(string context,Exception ex){
+            if(disposed)return;
+            Log.Error(context,ex);
+            report(ex is UnauthorizedAccessException || ex.HResult==unchecked((int)0x80070005)?
+                "Windows blocked access to media controls":"Windows media controls did not respond");
+            if(attempts<Retries.Length && !retry.Enabled){retry.Interval=Retries[attempts++];retry.Start();}
         }
         void SessionsChanged(Manager sender,SessionsChangedEventArgs e){Post(delegate{Sync(false);});}
         void MediaChanged(Session sender,MediaPropertiesChangedEventArgs e){Changed(sender,true);}
@@ -167,7 +182,7 @@ namespace Glasshouse.Music {
             catch(InvalidOperationException){}
         }
         static void Try(Action action){
-            try{action();}catch(Exception ex){Debug.WriteLine(ex);}
+            try{action();}catch(Exception ex){Log.Error("Music session",ex);}
         }
         void Detach(Channel c){
             var old=c.Session;
@@ -199,7 +214,8 @@ namespace Glasshouse.Music {
                     if(current!=null && all.TryGetValue(current,out selected) && selected.Live)selection.Current=selected;
                     foreach(var channel in selection.Pages)if(channel.State.Playing)channel.Started=0;
                 }
-            }catch(Exception ex){Debug.WriteLine(ex.GetType());}
+                retry.Stop();attempts=0;report(null);
+            }catch(Exception ex){Failed("Listing media players",ex);}
             finally{enumerating=false;Publish(null);}
         }
         void ReadState(Channel c,bool metadata=false){
@@ -221,7 +237,7 @@ namespace Glasshouse.Music {
                 p.Seek=controls.IsPlaybackPositionEnabled;
                 c.CanToggle=controls.IsPlayPauseToggleEnabled;
                 p.Toggle=c.CanToggle || (p.Playing?controls.IsPauseEnabled:controls.IsPlayEnabled);
-            }catch(Exception){return;}
+            }catch(Exception ex){Log.Error("Reading playback state",ex);return;}
             Try(delegate{
                 var time=session.GetTimelineProperties();
                 p.Start=time.StartTime.TotalSeconds;
@@ -244,18 +260,19 @@ namespace Glasshouse.Music {
             try{
                 var props=await Complete(c.Session.TryGetMediaPropertiesAsync());
                 if(token!=c.Version || props==null)return;
-                string title=props.Title,artist=props.Artist,album=null;
+                string title=props.Title,artist=props.Artist,album=null,albumArtist=null;
                 int count=0;
                 Try(delegate{album=props.AlbumTitle;count=props.AlbumTrackCount;});
+                Try(delegate{albumArtist=props.AlbumArtist;});
                 IRandomAccessStreamReference thumbnail=null;
                 Try(delegate{thumbnail=props.Thumbnail;});
                 var art=await Thumbnail(thumbnail);
                 if(token!=c.Version){if(art!=null)art.Dispose();return;}
                 c.Song.Dispose();
-                c.Song=new Track(title??"",artist,art,album){Count=count};
+                c.Song=new Track(title??"",artist,art,album){Count=count,AlbumArtist=albumArtist};
                 Publish(c,c,clock.ElapsedMilliseconds<c.SkipUntil?c.Skip:1);
                 c.SkipUntil=0;
-            }catch(Exception ex){Debug.WriteLine(ex.GetType());}
+            }catch(Exception ex){Log.Error("Reading track details",ex);}
         }
         static async Task<Bitmap> Thumbnail(IRandomAccessStreamReference reference){
             if(reference==null)return null;
@@ -277,7 +294,7 @@ namespace Glasshouse.Music {
                         });
                     }
                 }
-            }catch(Exception ex){Debug.WriteLine(ex);return null;}
+            }catch(Exception ex){Log.Error("Reading album art",ex);return null;}
         }
         public async void Command(int button,double fraction){
             var c=visible;
@@ -299,10 +316,10 @@ namespace Glasshouse.Music {
                     if(!ok)c.SkipUntil=0;
                     if(!ok || button==3)ReadState(c);
                 }
-            }catch(Exception ex){Debug.WriteLine(ex);}
+            }catch(Exception ex){Log.Error("Sending a media command",ex);}
         }
         public void Dispose(){
-            disposed=true;follow.Dispose();
+            disposed=true;retry.Dispose();follow.Dispose();
             if(manager!=null)Try(delegate{manager.SessionsChanged-=SessionsChanged;});
             foreach(var c in new List<Channel>(all.Values))Detach(c);
             manager=null;

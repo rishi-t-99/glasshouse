@@ -164,7 +164,7 @@ static class Tests {
                         if(w.AnimTicks>0)Log("Mean active animation rate: "+((double)w.AnimSteps*Stopwatch.Frequency/w.AnimTicks).ToString("F1")+" frames/s");
                         t.Stop();w.Step(1);w.Step(-1);
                         w.CheckMotion();
-                        w.CheckMenu();w.CheckLayers();
+                        w.CheckMenu();w.CheckManager();w.CheckLayers();
                         Check(w.GlassPasses==passes && w.CropCount==crops,"switch events and layers without reblurring");
                         CompareFrames(fonts);
                         CheckGlass(fonts);

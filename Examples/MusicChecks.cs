@@ -79,13 +79,7 @@ static class MusicChecks {
         var track=card.Frame.GetPixel(card.Px(GlassCard.P+280),y);
         double ratio=Ratio(Luminance(fill),Luminance(track));
         worst=Math.Min(worst,ratio);
-        if(card.Light && fill.R==255 && fill.G==255 && fill.B==255){
-            // White is preserved on neutral art. The keyline supplies the boundary.
-            int x=card.Px(GlassCard.P+view.Left+25);
-            double edge=1;
-            for(int j=y-card.Px(4);j<y;j++)edge=Math.Min(edge,Luminance(card.Frame.GetPixel(x,j)));
-            Check(Ratio(edge,Luminance(card.Back.GetPixel(x,y)))>=3,"white fill outline");
-        }
+        Check(Luminance(track)>Luminance(fill),"unplayed track is lighter");
         Check(ratio>=3,"rendered progress contrast "+ratio+" at "+card.Scale+" light "+card.Light+" fill "+fill+" track "+track);
     }
     static void Colours(){
@@ -107,6 +101,7 @@ static class MusicChecks {
             var rail=MusicCard.Rail(light);
             for(int i=0;i<=10;i++){
                 var fill=MusicCard.Fill(c,rail,i/10f,light,light?.37:.12);
+                Check(Luminance(fill)<Luminance(rail),"played part stays darker");
                 Check(Ratio(Luminance(fill),Luminance(rail))>=3.3,"fill contrast");
             }
         }
@@ -170,8 +165,16 @@ static class MusicChecks {
                         bg=Color.FromArgb(Blend(bg.R,0,veil),Blend(bg.G,0,veil),Blend(bg.B,0,veil));
                         var fg=card.Frame.GetPixel(x,y);
                         double ratio=Ratio(Luminance(bg),Luminance(fg));
+                        // When a dark fill needs a keyline, require the actual
+                        // rendered edge to contrast with both adjacent colours.
+                        if(!card.Light && ratio<3){
+                            for(int j=y-1;j>=y-card.Px(5)-1;j--){
+                                double edge=Luminance(card.Frame.GetPixel(x,j));
+                                ratio=Math.Max(ratio,Math.Min(Ratio(edge,Luminance(bg)),Ratio(edge,Luminance(fg))));
+                            }
+                        }
                         worstGlass=Math.Min(worstGlass,ratio);
-                        Check(ratio>=3,"glass contrast "+ratio+" "+percent+" "+names[source]);
+                        Check(ratio>=3,"glass contrast "+ratio+" "+percent+" "+names[source]+" light="+card.Light+" phase="+phase+" x="+x+" fill="+fg+" background="+bg);
                     }
                     int control=card.Px(GlassCard.P+view.ButtonX(1)+11);
                     int mid=card.Px(GlassCard.P+view.ButtonY);
@@ -183,7 +186,7 @@ static class MusicChecks {
                 Check(face.Back.GetPixel(x,y).A==card.Back.GetPixel(x,y).A,"shared silhouette");
             c.detail=true;face.Draw(data,now,false);
         }
-        Console.WriteLine("{0} synthetic source and theme cases, lowest fill/glass {1:F3}:1.",cases,worstGlass);
+        Console.WriteLine("{0} synthetic source and theme cases, lowest progress boundary/glass {1:F3}:1.",cases,worstGlass);
     }
     static void Samples(TypeKit fonts){
         var screen=new Rectangle(0,0,1280,720);
@@ -203,12 +206,14 @@ static class MusicChecks {
                 }
                 view.Source.Set(MediaSource.Resolve(new[]{"Spotify.exe","AppleInc.AppleMusicWin_x!App","firefox.exe"}[row]),0,false);
                 view.Set(new Track("Night Train","The Sundials",art,row==2?"":"Side A"),1,0,false);
+                view.LabelEnabled=true;
+                view.RecordLabel=row==0?"Boys Don't Cry":row==1?"Example Independent Recording Company and Friends":"";
                 card.RenderGlass(frost,screen,new Point(70,70),view.Tint(0),new GlassStyle(row==1,60,100,true));
                 var s=new Playback{Duration=237,Seek=true,Next=true,Previous=true,Toggle=true,Playing=row!=1};
                 for(int col=0;col<2;col++){
                     var ui=new MusicInteraction();
                     ui.Update(0,false,col==1,!s.Playing,col==1?1:-1,row==2 && col==1?1:-1);
-                    view.Draw(card,0,s,.43,s.Playing?1:0,ui,-1,-1,.43);
+                    view.Draw(card,0,s,.43,s.Playing?1:0,ui,-1,0,.43);
                     CheckRail(card,view);
                     sheet.DrawImageUnscaled(card.Frame,712*col,360*row);
                 }
@@ -260,11 +265,11 @@ static class MusicChecks {
             var style=new GlassStyle(theme==1,60,percent,theme==0);
             var ui=new MusicInteraction();
             ui.Update(0,false,true,false,-1,-1);
-            view.PageCount=3;view.Index=1;view.LabelEnabled=true;view.LabelAlpha=1;
-            view.RecordLabel="Example Independent Recording Company and Friends";
+            view.PageCount=3;view.Index=1;view.LabelEnabled=true;
             view.Source.Set(MediaSource.Resolve("Firefox.exe"),0,false);
             string longText=new string('M',65);
             view.Set(new Track(longText,longText,Solid(Color.Orange),longText),1,0,false);
+            view.RecordLabel="Example Independent Recording Company and Friends";
             card.RenderGlass(frost,screen,new Point(40,40),view.Tint(0),style);
             var p=new Playback{Playing=true,Seek=true,Previous=true,Toggle=true,Next=true,Duration=220};
             Check(!view.Draw(card,0,p,.5,1,ui,-1,0,.5),"marquee sleeps");
@@ -288,7 +293,7 @@ static class MusicChecks {
                 new XElement(n+"track",new XElement(n+"recording",new XElement(n+"title","Song")),new XElement(n+"length","202000"))))),
             new XElement(n+"label-info-list",new XElement(n+"label-info",new XElement(n+"label",new XElement(n+"name",label)))));
     }
-    static void Labels(){
+    internal static void Labels(){
         var original=Release("2016-08-20","Original");
         var reissue=Release("2022-12-17","Reissue");
         var q=new RecordQuery(new Track("Song","Artist",null,"Album"){Count=1},202);
@@ -303,10 +308,38 @@ static class MusicChecks {
             Check(RecordMatch.Choose(new[]{original},new RecordQuery(bad,202))==null,"no guessing");
         Check(RecordMatch.Choose(new[]{original},new RecordQuery(new Track("Song","Artist",null,"Album"),222))==null,"duration mismatch");
         Check(!q.Search.Contains("Song"),"track stays local");
+        var guest=new Track("Song","Artist, Guest",null,"Album"){AlbumArtist="Artist"};
+        var guestQuery=new RecordQuery(guest,202);
+        Check(guestQuery.Search==q.Search && RecordMatch.Choose(new[]{original},guestQuery)=="Original","use explicit album credit");
+        guest.AlbumArtist=null;
+        Check(RecordMatch.Choose(new[]{original},new RecordQuery(guest,202))==null,"never infer an album artist");
         XNamespace n=RecordMatch.Ns;
         string first=Guid.NewGuid().ToString(),second=Guid.NewGuid().ToString();
         original.SetAttributeValue("id",first);reissue.SetAttributeValue("id",second);
         var search=new XDocument(new XElement(n+"metadata",new XElement(n+"release-list",new XAttribute("count",2),reissue,original)));
+        Check(LabelLookup.Temporary(System.Net.WebExceptionStatus.ProtocolError,503) &&
+            LabelLookup.Temporary(System.Net.WebExceptionStatus.ProtocolError,429) &&
+            !LabelLookup.Temporary(System.Net.WebExceptionStatus.ProtocolError,404) &&
+            !LabelLookup.Temporary(System.Net.WebExceptionStatus.TrustFailure,0) &&
+            LabelLookup.Backoff("12")==12000 && LabelLookup.Backoff(null)>=5000,"transient failures and server backoff");
+        string displayed=null;
+        using(var spotify=new Channel{Source=MediaSource.Resolve("Spotify.exe"),Song=new Track("Song","Artist",null,"Album"),
+            State=new Playback{Playing=true,Duration=202}})
+        using(var ready=new System.Threading.ManualResetEventSlim())
+        using(var lookup=new LabelLookup(delegate(string label){displayed=label;if(label!=null)ready.Set();},
+            delegate(string url,System.Threading.CancellationToken token){
+                return url==q.Search?search:new XDocument(new XElement(n+"metadata",url.Contains(first)?original:reissue));
+            })){
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            lookup.Update(true,spotify);
+            while(!ready.IsSet && watch.ElapsedMilliseconds<7000){
+                System.Windows.Forms.Application.DoEvents();
+                ready.Wait(20);
+            }
+            Check(ready.IsSet && watch.ElapsedMilliseconds>=3900 && displayed=="Original","Spotify desktop duration-only delayed label");
+            lookup.Update(false,spotify);
+            Check(displayed==null,"clear visible label on opt out");
+        }
         int calls=0;
         using(var service=new LabelLookup(delegate{},delegate(string url,System.Threading.CancellationToken token){
             calls++;
@@ -317,6 +350,39 @@ static class MusicChecks {
             Check(calls==3 && RecordMatch.Choose(batch,q)=="Original","release lookup pipeline");
             search.Root.Element(n+"release-list").SetAttributeValue("count",3);
             Check(service.Load(q,System.Threading.CancellationToken.None).Count==0,"ignore incomplete release list");
+        }
+        var co=Release("2016-08-20","Label B");
+        co.Element(n+"label-info-list").Add(Release("2016-08-20","Label A").Descendants(n+"label-info").Single());
+        Check(RecordMatch.Choose(new[]{co,reissue},q)=="Label A / Label B","preserve both labels on one edition");
+        Check(RecordMatch.Choose(new[]{co,original},q)==null,"same-day credit sets disagree");
+        var apostrophe=Release("2020","Name");
+        apostrophe.Descendants(n+"recording").Single().Element(n+"title").Value="Don\u2019t";
+        Check(RecordMatch.Choose(new[]{apostrophe},new RecordQuery(new Track("Don't","Artist",null,"Album"),202))=="Name","smart apostrophes");
+        Check(RecordMatch.Choose(new[]{apostrophe},new RecordQuery(new Track("Don't (Live)","Artist",null,"Album"),202))==null,"preserve qualifiers");
+        var group=Guid.NewGuid().ToString();
+        var editions=Enumerable.Range(0,15).Select(i=>{
+            var item=Release(i==14?"1999":"2010",i==14?"Original":"Reissue");
+            item.SetAttributeValue("id",Guid.NewGuid());
+            item.Add(new XElement(n+"release-group",new XAttribute("id",group)));
+            return item;
+        }).ToList();
+        int pages=0;
+        bool overlap=false;
+        using(var lookup=new LabelLookup(delegate{},delegate(string path,System.Threading.CancellationToken token){
+            bool searching=path==q.Search;
+            bool secondPage=path.Contains("&offset=9");
+            if(!searching){
+                Check(path.Contains("release-group="+group) && path.Contains("recordings") && path.Contains("labels"),"browse grouped releases");
+                pages++;
+            }
+            int start=secondPage?9:0;
+            return new XDocument(new XElement(n+"metadata",new XElement(n+"release-list",new XAttribute("count",15),
+                new XAttribute("offset",start),editions.Skip(overlap && secondPage?0:start).Take(searching?15:secondPage?6:9))));
+        })){
+            var batch=lookup.Load(q,System.Threading.CancellationToken.None);
+            Check(batch.Count==15 && pages==2 && RecordMatch.Choose(batch,q)=="Original","original on short second page");
+            overlap=true;
+            Check(lookup.Load(q,System.Threading.CancellationToken.None).Count==0,"discard overlapping pages");
         }
         int requests=0;
         using(var c=new Channel{Source=MediaSource.Resolve("Spotify.exe"),State=new Playback{Playing=true,Duration=202}})
@@ -334,9 +400,94 @@ static class MusicChecks {
         }
         Console.WriteLine("Release matching, edition conflicts, placeholders, offline transport and rapid skip cancellation passed.");
     }
+    internal static void FooterTests(TypeKit fonts){
+        var late=new FooterRotation();
+        late.Update(0,true,false,true,true,false,0,0);
+        late.Update(18000,true,true,true,true,false,6000,18000,15000);
+        Check(!late.Label && late.Delay==3000 && late.Start==15000,"late lookup during second marquee pass");
+        foreach(float scale in new[]{.75f,1f,1.5f}){
+            using(var view=new MusicCard())
+            using(var card=new GlassCard(fonts,scale,MusicCard.Width,MusicCard.Height)){
+                var state=new Playback{Playing=true,Duration=240,Toggle=true};
+                var ui=new MusicInteraction();
+                view.LabelEnabled=true;view.PageCount=2;
+                view.Set(new Track("Song","Artist",Solid(Color.Orange),"Album name"),1,0,false);
+                card.RenderGlass(null,Rectangle.Empty,Point.Empty,view.Tint(0),GlassStyle.Default);
+                Func<double,bool> draw=ms=>view.Draw(card,ms,state,.5,1,ui,-1,ms,.5);
+                var rot=view.Rotation;
+                Check(!draw(0) && !draw(2300) && !rot.Label && rot.Delay==0,"album only");
+                view.RecordLabel="Label name";
+                Check(!draw(3000) && rot.Delay==1000,"late credit");
+                view.FooterHover=true;
+                Check(!draw(4050) && !rot.Label && rot.Delay==0,"hover hold");
+                view.FooterHover=false;
+                Check(draw(4100) && rot.Rolling && rot.Label,"roll begins");
+                draw(4170);
+                Check(Math.Abs(rot.Position-VerticalRoll.At(70))<.00001,"shared roll");
+                if(scale==1.5f)card.Frame.Save("footer-roll.png",System.Drawing.Imaging.ImageFormat.Png);
+                Check(!draw(4500) && rot.Label && !rot.Rolling,"finish");
+                Check(draw(8100) && !rot.Label,"reverse content after four seconds");
+                draw(8600);state.Playing=false;
+                Check(!draw(20000) && rot.Delay==0,"paused sleeps");
+                state.Playing=true;view.Reduced=true;
+                Check(!draw(22000) && !rot.Label && rot.Delay==0,"reduced album");
+                view.FooterHover=true;
+                Check(!draw(23000) && rot.Label && rot.Delay==0,"reduced hover label");
+                view.FooterHover=false;view.Reduced=false;
+                view.LabelEnabled=false;
+                Check(!draw(24000) && !rot.Label && rot.Delay==0,"disabled album only");
+                view.LabelEnabled=true;
+                var longName=new string('M',80);
+                view.Set(new Track("New","Artist",null,longName),1,25000,false);
+                Check(view.RecordLabel==null,"clear stale label");
+                view.RecordLabel=longName;
+                draw(25000);Check(draw(30000) && !rot.Label && !rot.Rolling,"long album held");
+                Check(draw(75000) && rot.Rolling && rot.Label,"long album complete");
+                Check(draw(80000) && rot.Label && !rot.Rolling,"long label held");
+                for(int i=0;i<25;i++){
+                    view.Set(new Track("Skip "+i,"Artist",null,"New album"),1,81000+i*50,true);
+                    draw(81000+i*50);
+                    Check(!rot.Rolling && !rot.Label && view.RecordLabel==null,"skip reset");
+                }
+                view.Finish(83000);draw(83000);
+                view.RecordLabel="Late arrival";
+                Check(draw(90000) && rot.Label,"late label after full album dwell");
+                view.Sleep();Check(!rot.Rolling && rot.Delay==0,"hidden sleeps");
+                view.Set(new Track("Only label","Artist"),1,91000,false);
+                view.RecordLabel="Only label";Check(!draw(91000) && rot.Label && rot.Delay==0,"label only");
+                view.Set(new Track(),1,92000,false);Check(!draw(92000) && rot.Delay==0,"empty sleeps");
+            }
+        }
+        Console.WriteLine("Footer timing, roll, idle, pause, hover, long credits, rapid skips and missing metadata passed at 75/100/150%.");
+    }
+    internal static void MusicStyle(TypeKit fonts){
+        Check(fonts.GetStyle(WidgetKit.Caption,FontStyle.Italic).Italic,"italic label font");
+        Colours();Samples(fonts);Sources(fonts);
+        using(var frost=new Frost())
+        using(var view=new MusicCard())
+        using(var card=new GlassCard(fonts,1,MusicCard.Width,MusicCard.Height)){
+            var screen=new Rectangle(0,0,1280,720);
+            frost.SetTestScreen(screen,Wallpaper(1));
+            view.Set(new Track("Song","Artist",null,"Album"),1,0,false);
+            card.RenderGlass(frost,screen,new Point(40,40),view.Tint(0),new GlassStyle(true,60,100,false));
+            var ui=new MusicInteraction();
+            var state=new Playback{Playing=true,Duration=200};
+            view.PageCount=2;view.LabelEnabled=true;
+            view.Set(new Track("Song","Artist"),1,0,false);
+            view.RecordLabel="Example Independent Recording Company and Friends";
+            Check(!view.Draw(card,6400,state,.5,1,ui,-1,6400,.5),"late label starts still");
+            Check(!view.Draw(card,7850,state,.5,1,ui,-1,7850,.5),"label holds for 1.5 seconds");
+            Check(view.Draw(card,8100,state,.5,1,ui,-1,8100,.5),"label alone scrolls");
+            Check(!view.Draw(card,8200,state,.5,1,ui,-1,-1,.5),"label respects reduced motion");
+            view.RecordLabel="Short";
+            Check(!view.Draw(card,8300,state,.5,1,ui,-1,8300,.5) &&
+                  !view.Draw(card,10000,state,.5,1,ui,-1,10000,.5),"short label sleeps");
+        }
+        Console.WriteLine("Music styling passed. Lowest measured played/unplayed contrast {0:F3}:1.",worst);
+    }
     public static void Run(TypeKit fonts){
         Labels();MultiSource(fonts);
-        Interaction();Colours();Samples(fonts);Sources(fonts);
+        Interaction();MusicStyle(fonts);
         using(var frost=new Frost())
         using(var w=new MusicWindow(fonts,frost,delegate{},delegate{},delegate{}){synthetic=true})
             w.CheckScrubbing();
@@ -390,7 +541,9 @@ static class MusicChecks {
                     Check(rest.GetPixel(px,py)==card.Frame.GetPixel(px,py),"stable hover layout");
                 }
             }
+            state.Playing=true;
             Check(view.Draw(card,2000,state,.5,1,ui,1,2000,.5),"scroll");
+            state.Playing=false;
             var cover=card.Frame.GetPixel(card.Px(74),card.Px(74));
             Check(Math.Abs(cover.R-art.R)<3,"cover");
             ui.Update(0,false,false,true,-1,-1);
@@ -579,6 +732,83 @@ namespace Glasshouse.Music {
 }
 
 sealed partial class Widget {
+    internal void CycleInputChecks(){
+        if(!testing)throw new InvalidOperationException();
+        frost.TestPath=delegate{return "";};
+        prefs=Preferences.Default;prefs.AutoCycle=true;state.items.Add(new Countdown{title="Second",target=Countdown.Now+3*Countdown.Day});
+        Show();
+        try{
+            animateEnabled=true;
+            hover=false;RestartCycle();
+            VerifyMotion(cycleTimer.Enabled && cycleTimer.Interval>=179900,"cycle waits");
+            using(var process=System.Diagnostics.Process.GetCurrentProcess())
+            using(var paused=new MusicCard(delegate{throw new InvalidOperationException("Paused footer woke");}))
+            using(var card=new GlassCard(fonts,1,MusicCard.Width,MusicCard.Height)){
+                paused.Set(new Track("Song","Artist",null,"Album"),1,0,false);
+                paused.LabelEnabled=true;paused.RecordLabel="Label";
+                paused.Draw(card,0,new Playback{Playing=false},.5,0,new MusicInteraction(),-1,0,.5);
+                System.Windows.Forms.Application.DoEvents();
+                var before=process.TotalProcessorTime;
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                int frames=Frames;
+                while(watch.ElapsedMilliseconds<8000){
+                    MsgWaitForMultipleObjectsEx(0,IntPtr.Zero,(uint)Math.Max(1,8000-watch.ElapsedMilliseconds),0x4ff,4);
+                    System.Windows.Forms.Application.DoEvents();
+                }
+                double cpu=(process.TotalProcessorTime-before).TotalMilliseconds*100/watch.Elapsed.TotalMilliseconds;
+                Console.WriteLine("Idle cycle and paused footer: {0} extra frames and {1:F3}% of one CPU core in {2:F1} seconds.",Frames-frames,cpu,watch.Elapsed.TotalSeconds);
+                VerifyMotion(Frames==frames && cycleTimer.Enabled,"idle timer sleeps");
+            }
+            cycleTimer.Stop();AdvanceCycle(true,true);
+            VerifyMotion(state.index==0 && !pages.Active && cycleTimer.Enabled,"fullscreen skipped");
+            cycleTimer.Stop();AdvanceCycle(true,false);
+            VerifyMotion(state.index==1 && pages.Active && cycleTimer.Interval<=30000,"slide started");
+            OnMouseEnter(EventArgs.Empty);
+            VerifyMotion(pages.Active && !cycleTimer.Enabled,"hover preserves slide");
+            OnMouseLeave(EventArgs.Empty);
+            VerifyMotion(cycleTimer.Enabled && cycleTimer.Interval>=179900,"hover reset");
+            StopAnimation();
+            var e=new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.None,0,4,4,120);
+            cycle.Advanced(prefs,Clock,state.index);
+            OnMouseWheel(e);
+            VerifyMotion(cycleTimer.Interval>=179900,"wheel reset");
+            OnMouseDown(e);VerifyMotion(!cycleTimer.Enabled,"mouse down pauses");
+            OnMouseUp(e);VerifyMotion(cycleTimer.Enabled && cycleTimer.Interval>=179900,"click reset");
+            var clockChange=System.Windows.Forms.Message.Create(Handle,0x1e,IntPtr.Zero,IntPtr.Zero);
+            double due=cycle.Due;
+            WndProc(ref clockChange);
+            VerifyMotion(cycle.Due==due && cycleTimer.Enabled,"WM_TIMECHANGE preserves monotonic deadline");
+            var message=new System.Windows.Forms.Message();
+            ProcessCmdKey(ref message,System.Windows.Forms.Keys.Right);
+            VerifyMotion(state.index==0 && cycleTimer.Interval>=179900,"keyboard reset");
+            StopAnimation();
+            dragProbe=delegate{return new Point(Left+2,Top+2);};
+            BeginMove(Point.Empty);
+            RenderMove(new Point(Left+1,Top+1));
+            VerifyMotion(!cycleTimer.Enabled && dragging,"drag suspension");
+            EndMove();dragProbe=null;
+            VerifyMotion(!dragging && cycleTimer.Enabled && cycleTimer.Interval>=179900,"drag release");
+            foreach(int size in new[]{75,150,100}){
+                ChangeGlass(new GlassStyle(false,60,size,true));
+                VerifyMotion(cycleTimer.Enabled && cycleTimer.Interval>=179900 && state.index==0,"resize");
+            }
+            MakeMenu();
+            VerifyMotion(commands[4].Title=="Auto cycle" && commands[4].Value()=="Every 30s" && commands[4].Items()[0].Checked,"cycle menu");
+            using(menu=new GlassMenu(commands,fonts,frost,1,glassStyle,Color.Blue)){
+                RestartCycle();VerifyMotion(!cycleTimer.Enabled,"menu suspension");
+            }
+            menu=null;RestartCycle();
+            prefs.PinUrgent=true;state.Current().target=Countdown.Now+Countdown.Day/2;
+            RestartCycle();VerifyMotion(cycleTimer.Interval>600000,"pin sleeps until due");
+            Step(1);VerifyMotion(cycleTimer.Interval<=180000,"manual exit from pin");
+            StopAnimation();
+            Hide();VerifyMotion(!cycleTimer.Enabled,"hidden countdown");
+            Show();VerifyMotion(cycleTimer.Enabled,"shown countdown");
+            cycleTimer.Stop();AdvanceCycle(false,false);
+            VerifyMotion(!cycleTimer.Enabled && !animateEnabled,"system motion");
+            Console.WriteLine("Synthetic WinForms hover, wheel, keyboard, drag, resize, menu, visibility, fullscreen guard and motion checks passed.");
+        }finally{Close();}
+    }
     internal void CheckMusicBinding(){
         using(var music=new MusicWindow(fonts,frost,delegate{},delegate{},delegate{}){synthetic=true}){
             music.Open(new Point(Left,Bottom),Preferences.Default);

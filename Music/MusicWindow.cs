@@ -14,7 +14,7 @@ namespace Glasshouse.Music {
         readonly MusicCard content;
         readonly Func<List<MenuEntry>> sharedMenu;
         readonly LabelLookup labels;
-        readonly Fade labelFade=new Fade(),sourceFade=new Fade(),hidden=new Fade();
+        readonly Fade sourceFade=new Fade(),hidden=new Fade();
         readonly FrostFill fill=new FrostFill();
         readonly Timer sourceDelay=new Timer{Interval=150},emptyDelay=new Timer{Interval=5000};
         bool sourceHover,hideDue;
@@ -34,7 +34,7 @@ namespace Glasshouse.Music {
             else if(!sourceHover && content.Source.ShowName(card))sourceDelay.Start();
         }
         void CheckEmpty(){
-            if(!prefs.HideEmpty || active!=null || !content.Current.Empty){
+            if(!prefs.HideEmpty || active!=null || !content.Current.Empty || content.Problem!=null){
                 emptyDelay.Stop();hideDue=false;
             }else if(!emptyDelay.Enabled && !hideDue)emptyDelay.Start();
         }
@@ -81,7 +81,7 @@ namespace Glasshouse.Music {
             };
             emptyDelay.Tick+=delegate{
                 emptyDelay.Stop();
-                if(!prefs.HideEmpty || active!=null || !content.Current.Empty)return;
+                if(!prefs.HideEmpty || active!=null || !content.Current.Empty || content.Problem!=null)return;
                 if(drag!=null || menu!=null){emptyDelay.Start();return;}
                 hideDue=true;PaintFrame(false);
             };
@@ -105,8 +105,40 @@ namespace Glasshouse.Music {
             #if MUSIC_CHECKS
             if(synthetic)return;
 #endif
-            source=new WindowsSession(ShowPage,prefs.Manual);
+            source=new WindowsSession(ShowPage,Report,prefs.Manual);
             source.Start();
+        }
+        void Report(string problem){
+            if(stopped || content.Problem==problem)return;
+            content.Problem=problem;AccessibleDescription=problem;
+            CheckEmpty();PaintFrame(false);
+        }
+        public Color Accent {get{return content.Tint(Now);}}
+        public void WallpaperChanged(){RefreshView(prefs);}
+        public void Primary(){settings();}
+        public void BeginPreview(){}
+        public void EndPreview(bool keep){}
+        public string Status {
+            get{
+                if(content.Problem!=null)return content.Problem;
+                if(content.Current.Empty)return prefs.HideEmpty?"Hidden until something plays":"Nothing playing";
+                string source=active!=null && active.Source!=null?active.Source.Name:null;
+                return (state.Playing?"Playing":"Paused")+(String.IsNullOrEmpty(source)?"":state.Playing?" from "+source:" in "+source);
+            }
+        }
+        public void Raise(bool on){
+            if(stopped)return;
+            if(on){
+                // Bring back a card that faded out. The usual five second delay restarts.
+                emptyDelay.Stop();hideDue=false;CheckEmpty();
+                Desktop.Layer(Handle,true);PaintFrame(false);
+            }else Desktop.Layer(Handle,prefs.Top,prefs.Normal);
+        }
+        public void ResetPosition(Point point){
+            if(stopped || card==null || drag!=null)return;
+            origin=Clamp(point,Screen.FromPoint(point).WorkingArea);
+            ResizeCard(Screen.FromPoint(point));
+            PaintFrame(true);save(origin);
         }
         void ResizeCard(Screen screen){
             var work=screen.WorkingArea;
@@ -136,9 +168,9 @@ namespace Glasshouse.Music {
             prefs=preferences;animate=Desktop.Animations;frames.Reset();
             if(!animate){content.Settle();fill.Stop();}
             CheckEmpty();
-            content.LabelEnabled=prefs.ShowLabel;
+            content.LabelEnabled=prefs.ShowLabel && prefs.RotateLabel;
             if(source!=null)source.Manual=prefs.Manual;
-            labels.Update(prefs.ShowLabel,active);
+            labels.Update(content.LabelEnabled,active);
             var screen=Screen.FromControl(this);
             ResizeCard(screen);
             origin=Clamp(origin,screen.WorkingArea);
@@ -151,7 +183,14 @@ namespace Glasshouse.Music {
                 if(m.Msg==DisplayFrames.Pulse){frames.Dispatch();return;}
                 if(m.Msg==0x2e0 && drag!=null)return;
                 if(m.Msg==0x1a || m.Msg==0x7e || m.Msg==0x2e0)
-                    BeginInvoke((Action)delegate{if(!stopped)RefreshView(prefs);});
+{
+                    bool scaled=m.Msg==0x2e0;
+                    BeginInvoke((Action)delegate{
+                        if(stopped)return;
+                        if(scaled)frost.DpiChanged(Screen.FromControl(this).Bounds,Desktop.GetDpiForWindow(Handle)/96f);
+                        RefreshView(prefs);
+                    });
+                }
             }
             base.WndProc(ref m);
         }
@@ -173,8 +212,8 @@ namespace Glasshouse.Music {
                     pressed=hot=-1;HoverSource(false);
                     if(next==null){keyboard=pageFocus=false;focus=1;}
                 }
-                if(changed || next==null || content.Current.Title!=next.Song.Title || content.Current.Album!=next.Song.Album){
-                    trackAt=Now;content.RecordLabel=null;labelFade.Update(false,Now,false,0);
+                if(changed || next==null || content.Current.Title!=next.Song.Title || content.Current.Album!=next.Song.Album || content.Current.Artist!=next.Song.Artist){
+                    trackAt=Now;content.RecordLabel=null;
                 }
                 var song=next==null?new Track():next.Song.Copy(next);
                 content.Set(song,direction,Now,animate && next!=null && !song.Empty && opacity>0);
@@ -187,7 +226,7 @@ namespace Glasshouse.Music {
             }
             CheckEmpty();
             UpdateState(playback);
-            labels.Update(prefs.ShowLabel,next);
+            labels.Update(content.LabelEnabled,next);
             if(layout || changed || metadata){SampleProgress(true);PaintFrame(true);}
         }
         void ChangeTrack(Track next,int direction){
@@ -210,7 +249,7 @@ namespace Glasshouse.Music {
             if(changed || controls)PaintFrame(false);
         }
         void SampleProgress(bool force){
-            if(content.Current.Empty){second.Stop();return;}
+            if(content.Current.Empty || (!Visible && surface!=null)){second.Stop();return;}
             if(Scrubbing)return;
             double now=Now;
             if(!force && now-lastSample<1000){
@@ -227,8 +266,19 @@ namespace Glasshouse.Music {
             from=progress;to=value;progressAt=now;
             PaintFrame(false);
         }
+        bool FooterAt(Point pt){
+            return card!=null && !content.Current.Empty && content.FooterBox.Contains(
+                pt.X/card.Scale-GlassCard.P,pt.Y/card.Scale-GlassCard.P);
+        }
+        protected override void OnVisibleChanged(EventArgs e){
+            base.OnVisibleChanged(e);
+            if(stopped || card==null)return;
+            if(!Visible){content.Sleep();second.Stop();}
+            else{SampleProgress(true);PaintFrame(true);}
+        }
         void PaintFrame(bool glass){
             if(card==null || stopped)return;
+            if(!Visible && surface!=null){content.Sleep();return;}
             double now=Now;
             content.Finish(now);
             if(content.Sliding && drag==null)frames.Request();
@@ -251,8 +301,8 @@ namespace Glasshouse.Music {
             content.Source.Reveal=sourceFade.Value;
             changing|=hidden.Update(hideDue,now,animate,320);
             opacity=(byte)Math.Round(255*Math.Min(1,Math.Max(0,PageMotion.Spring(1-hidden.Value))));
-            changing|=labelFade.Update(content.RecordLabel!=null,now,animate,240);
-            content.LabelAlpha=labelFade.Value;
+            content.Reduced=!animate;
+            content.FooterHover=hover && FooterAt(PointToClient(Cursor.Position));
             content.PagerFocus=keyboard && pageFocus;
             double age=!animate || drag!=null || Scrubbing || prefs.Marquee==2 || (prefs.Marquee==1 && !hover)?-1:
                 now-(prefs.Marquee==1?Math.Max(hoverStart,trackAt):trackAt);
@@ -340,7 +390,7 @@ namespace Glasshouse.Music {
                 return;
             }
             int next=drag==null?Hit(e.Location):-1;
-            if(next==hot && (next!=MusicCard.SourceControl || sourceDelay.Enabled || sourceHover || !content.Source.ShowName(card)))return;
+            if(next==hot && FooterAt(e.Location)==content.FooterHover && (next!=MusicCard.SourceControl || sourceDelay.Enabled || sourceHover || !content.Source.ShowName(card)))return;
             HoverSource(next==MusicCard.SourceControl);
             hot=next;
             Cursor=hot>=0?Cursors.Hand:Cursors.Default;
@@ -407,14 +457,16 @@ namespace Glasshouse.Music {
             }
             PaintFrame(false);
         }
-        void ShowMenu(){
+        void ShowMenu(){OpenMenu(Cursor.Position);}
+        public void OpenMenu(Point anchor){
             if(menu!=null)menu.Close();
             var items=sharedMenu!=null?sharedMenu():new List<MenuEntry>{
                 new MenuEntry{Title="Settings...",Invoke=settings},
                 new MenuEntry{Title="Music",Checked=true,Invoke=hide}
             };
-            menu=new GlassMenu(items,fonts,frost,dpi,prefs.Style,content.Tint(Now));
-            menu.PositionAt(Cursor.Position,Screen.FromPoint(Cursor.Position).WorkingArea);
+            var work=Screen.FromPoint(anchor).WorkingArea;
+            menu=new GlassMenu(items,fonts,frost,GlassMenu.Fit(items,fonts,work,dpi),prefs.Style,content.Tint(Now));
+            menu.PositionAt(anchor,work);
             menu.FormClosed+=delegate{menu=null;};menu.Show();
         }
         protected override void OnGotFocus(EventArgs e){

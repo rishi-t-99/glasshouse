@@ -10,7 +10,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 sealed partial class Widget {
-    const double RollMs=390,FadeMs=520;
+    const double RollMs=VerticalRoll.Duration,FadeMs=520;
     readonly PageMotion pages=new PageMotion(Face.W);
     readonly Dictionary<int,Bitmap> neighbors=new Dictionary<int,Bitmap>();
     readonly Dictionary<Rectangle,char> previousCells=new Dictionary<Rectangle,char>();
@@ -110,12 +110,6 @@ sealed partial class Widget {
         rolling=changedCells.Count!=0;
         rollStart=Clock;
     }
-    static double Spring(double t){
-        if(t>=1)return 1;
-        if(t<=0)return 0;
-        // Damped response with a small rebound and a settled endpoint.
-        return 1-Math.Exp(-5.9*t)*(Math.Cos(6.3*t)+5.9/6.3*Math.Sin(6.3*t))*(1-t*t);
-    }
     static void ShiftCell(Graphics g,Bitmap layer,Rectangle cell,int offset){
         var visible=cell;
         visible.Offset(0,offset);
@@ -171,7 +165,7 @@ sealed partial class Widget {
     // A normal second changes only a few small rectangles. Restore the
     // wallpaper in those cells, then composite the two cropped glyphs.
     void PaintCells(Graphics g,double ms,bool transparent){
-        double progress=Spring((ms-rollStart)/RollMs);
+        double progress=VerticalRoll.At(ms-rollStart);
         foreach(Rectangle cell in changedCells){
             int offset=(int)Math.Round(progress*cell.Height);
             g.SetClip(cell);

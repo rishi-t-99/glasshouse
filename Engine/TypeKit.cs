@@ -38,10 +38,13 @@ public sealed class TypeKit:IDisposable {
         }catch{Dispose();throw;}
     }
     public Font Get(float size,int type){
-        string key=type+"_"+size;
+        return GetStyle(size,type!=0?FontStyle.Bold:FontStyle.Regular);
+    }
+    public Font GetStyle(float size,FontStyle style){
+        string key=(int)style+"_"+size;
         Font f;
         if(!cache.TryGetValue(key,out f)){
-            f=new Font(Text,size,type!=0?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+            f=new Font(Text,size,style,GraphicsUnit.Pixel);
             cache.Add(key,f);
         }
         return f;
