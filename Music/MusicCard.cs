@@ -319,7 +319,9 @@ namespace Glasshouse.Music {
             if(sec!=elapsed){elapsed=sec;elapsedLabel=Stamp(sec);}
             if(total-sec!=remaining){remaining=total-sec;remainingLabel="\u2212"+Stamp(remaining);}
             using(var brush=new SolidBrush(card.Ink((int)(SecondaryAlpha*reveal))))
-            using(var fmt=StringFormat.GenericTypographic){
+            using(var fmt=new StringFormat(StringFormat.GenericTypographic)){
+                // Copy first. Windows shares one typographic format, and changing it
+                // would centre text in every other window.
                 fmt.Alignment=fmt.LineAlignment=StringAlignment.Center;
                 var font=card.Fonts.Get(WidgetKit.Small,WidgetKit.Regular);
                 Counter(g,font,elapsedLabel,brush,false,fmt);
