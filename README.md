@@ -6,12 +6,12 @@
 
 **Lightweight, adaptive glass desktop widgets for Windows 11.**
 
-Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur and contrast to match. It currently includes countdown, music and clock widgets and a search bar, all built on one shared glass engine and shipped as a single small executable.
+Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur and contrast to match. It includes countdown, music and clock widgets, live weather and a search bar, all built on one shared glass engine and shipped as a single small executable.
 
 <p>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2011%20x64-0078D6?style=flat-square&logo=windows11&logoColor=white" />
   <img alt="Language" src="https://img.shields.io/github/languages/top/rishi-t-99/glasshouse?style=flat-square" />
-  <img alt="Download size" src="https://img.shields.io/badge/size-~0.65%20MB-blueviolet?style=flat-square" />
+  <img alt="Download size" src="https://img.shields.io/badge/size-~0.7%20MB-blueviolet?style=flat-square" />
   <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-none-lightgrey?style=flat-square" />
   <a href="LICENSE.md"><img alt="License" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" /></a>
 </p>
@@ -32,6 +32,8 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 
 > **Early version.** Glasshouse is in active development, though updates may be slow while I'm busy with exams. Planned: local music playback.
 >
+> The clock, weather, app-wide accent colour, and photo and video search are newer than the 2.1.1 download. [Build from source](#build-and-run) to use them until 2.2 is released.
+
 ---
 
 ## Widgets
@@ -54,11 +56,11 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 ### Clock
 - Digital time and date beside a choice of faces: Classic, Numbers, Roman, Dots, Rings or Minimal, or none.
 - 12 or 24-hour time, following Windows until you choose. Seconds are optional, with rolling digits like Countdown.
-- Current temperature with a matching icon in the top right corner. Turn it off with **Show weather**.
+- Current temperature in the top right corner, with an icon for sun, moon, cloud, fog, drizzle, rain, snow or thunder. It uses your Windows location or a city you choose, in Celsius or Fahrenheit. Turn it off with **Show weather**.
 - Wakes once a minute, or once a second when seconds are shown. Weather is checked every 20 minutes.
 
 ### Accent colour
-- One accent for the clock, menus, Settings, search and the widget manager. It comes from your wallpaper, or choose your own under **Settings → Appearance**. It is lightened or darkened as needed to stay readable on the glass.
+- One accent for the clock, menus, Settings, search bar, widget manager and countdown editor. It comes from your wallpaper, or choose your own under **Settings → Appearance**. It is lightened or darkened as needed to stay readable on the glass.
 - Countdown events follow it unless you gave them another colour. Music keeps the colours of the album cover.
 
 ### Widget manager
@@ -87,7 +89,7 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 
 | Metric | Value |
 | :--- | :--- |
-| Download size | about 0.65 MB |
+| Download size | about 0.7 MB |
 | Idle CPU | about 0% |
 | RAM | roughly 30 to 50 MB in Task Manager on my PC |
 | External dependencies | None on Windows 11 x64 |
@@ -135,6 +137,8 @@ The build script compiles the app and embeds the icon, the Inter font and the re
 | **Hover** | Reveal controls to add a countdown or move between pages |
 | **Hover the source icon** (Music) | Show the name of the playing app |
 | **Right-click** a widget | Open its menu. Switches and ticks apply at once and keep the menu open |
+| **Click "Set city"** (Clock) | Choose a city when Windows does not share a location |
+| **Alt+Space** | Open the search bar, once it is turned on |
 | **Right-click** the tray icon | Show or hide widgets, open the widget manager or Settings |
 
 For settings, data locations and diagnostics, see [`docs/guide.md`](docs/guide.md).
@@ -143,10 +147,10 @@ For settings, data locations and diagnostics, see [`docs/guide.md`](docs/guide.m
 
 ## Privacy
 
-- No account and no telemetry. Everything except the two features below works offline.
-- Search keeps file names in memory and never reads file contents. What you open from the bar is remembered in `search-opened.txt` on this PC so it can rank higher. Clear it with **Forget what I opened** in the tray menu.
-- **Weather** in the Clock widget is on by default. While the clock is showing it, your location, rounded to about 11 km, is sent to [Open-Meteo](https://open-meteo.com/) every 20 minutes. The location comes from Windows, if you allow it, or from a city you choose. City names you look up are sent there too. A chosen city is saved on this PC. Turn off **Show weather** and nothing is sent.
+- No account and no telemetry. Only weather and record label lookup use the internet. Everything else works offline.
+- **Weather** in the Clock widget is on by default. While the clock is showing it, your location, rounded to about 11 km, is sent to [Open-Meteo](https://open-meteo.com/) every 20 minutes. The location comes from Windows, if you allow it, or from a city you choose. City names you look up are sent there too. A chosen city is saved on this PC. Turn off **Show weather** and the clock sends nothing.
 - **Record label** lookup in the Music widget is optional and off by default. When you turn it on, the album and artist of the playing track are sent to [MusicBrainz](https://musicbrainz.org/). Results are kept in memory only, and no listening history is saved to disk.
+- Search keeps file names in memory and never reads file contents. What you open from the bar is remembered in `search-opened.txt` on this PC so it can rank higher. Clear it with **Forget what I opened** in the tray menu.
 
 ---
 
@@ -155,6 +159,7 @@ For settings, data locations and diagnostics, see [`docs/guide.md`](docs/guide.m
 - The glass samples your static wallpaper. It doesn't show windows or animated wallpapers behind it.
 - Windows 11 x64 only. Windows 10 is untested.
 - Search finds names, not text inside files. Hidden folders, `AppData` and `node_modules` are left out.
+- Weather needs an internet connection, and either Windows location or a chosen city.
 - The executable is unsigned, so Windows SmartScreen may warn on first run.
 - Music source detection has been tested with Spotify. Other players (Chrome, Firefox, Edge, VLC, Apple Music) have so far been tested only in simulation.
 - Multiple monitors have not been tested on real hardware.
