@@ -95,7 +95,7 @@ public sealed class GlassMenu : GlassPanel,IMessageFilter {
         intent=new Timer{Interval=190};
         intent.Tick+=delegate{intent.Stop();Settle();};
     }
-    protected override int OpeningTime {get{return 380;}}
+    protected override int OpeningTime {get{return 260;}}
     public void PositionAt(Point anchor,Rectangle work){PlaceBy(anchor,work,false);}
     protected override bool ShowWithoutActivation {get{return owner!=null;}}
     protected override CreateParams CreateParams {

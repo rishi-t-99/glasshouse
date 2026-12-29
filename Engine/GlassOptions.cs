@@ -43,17 +43,17 @@ public sealed class GlassOptions : GlassPanel {
     internal const int Appearance=0,Motion=1,Behaviour=2,Auto=3,Day=4,Night=5,Tint=6,
         Small=7,Medium=8,Large=9,Zoom=10,Match=11,Sixty=12,Thirty=13,Custom=14,
         Minus=15,Number=16,Plus=17,Reduce=18,Startup=19,Lock=20,Snap=21,Normal=22,Desk=23,TopLayer=24,
-        Reset=25,Cancel=26,Apply=27,Exit=28,MusicTab=29,CountdownTab=30,Follow=31,Manual=32,ShowLabel=33,Always=34,Hover=35,Off=36,HideEmpty=37;
+        Reset=25,Cancel=26,Apply=27,Exit=28,MusicTab=29,CountdownTab=30,Follow=31,Manual=32,ShowLabel=33,Always=34,Hover=35,Off=36,HideEmpty=37,Speed=49;
     internal const int Cycle=38,Idle=39,Period=43,Return=46,Pin=47,Rotate=48;
     static readonly int[] Tabs={Appearance,Motion,Behaviour,CountdownTab,MusicTab};
     static readonly string[] TabNames={"Appearance","Motion","Behaviour","Countdown","Music"};
     static readonly float[] TabWidths={100,70,90,90,66};
     // Arrow keys move within a group. Tab stops at each group once.
     static readonly int[][] Groups={Tabs,new[]{Auto,Day,Night},new[]{Small,Medium,Large},new[]{Match,Sixty,Thirty,Custom},
-        new[]{Normal,Desk,TopLayer},new[]{Follow,Manual},new[]{Always,Hover,Off},new[]{Idle,Idle+1,Idle+2,Idle+3},new[]{Period,Period+1,Period+2}};
+        new[]{Normal,Desk,TopLayer},new[]{Follow,Manual},new[]{Always,Hover,Off},new[]{Idle,Idle+1,Idle+2,Idle+3},new[]{Period,Period+1,Period+2},new[]{Speed,Speed+1,Speed+2}};
     readonly Timer pending=new Timer{Interval=32};
     readonly Action<Preferences> preview;
-    readonly RectangleF[] areas=new RectangleF[49];
+    readonly RectangleF[] areas=new RectangleF[52];
     readonly bool startupAvailable;
     Preferences value;
     int tab,hot=-1,pressed=-1,focused=Tint;
@@ -95,8 +95,7 @@ public sealed class GlassOptions : GlassPanel {
                 areas[Number]=new RectangleF(W-Edge-130,184,88,34);
                 areas[Plus]=new RectangleF(W-Edge-38,184,38,34);
             }
-            Tall(Reduce,244);
-            Group(Always,3,352);
+            Beside(Speed,240);Tall(Reduce,284);Beside(Always,364);
         }else if(tab==CountdownTab){
             Tall(Cycle,Head-6);
             Group(Idle,4,198);Group(Period,3,286);
@@ -115,6 +114,8 @@ public sealed class GlassOptions : GlassPanel {
         areas[Exit]=new RectangleF(W-Edge-28,17,28,28);
     }
     void Tall(int i,int y){areas[i]=new RectangleF(Edge-10,y,Inner+20,54);}
+    // Three choices on the same line as their name.
+    void Beside(int start,int y){for(int i=0;i<3;i++)areas[start+i]=new RectangleF(W-Edge-294+i*98,y,98,36);}
     void Group(int start,int count,int y){
         float width=Inner/(float)count;
         for(int i=0;i<count;i++)areas[start+i]=new RectangleF(Edge+i*width,y,width,36);
@@ -161,11 +162,13 @@ public sealed class GlassOptions : GlassPanel {
                 Button(g,Minus,"−");Button(g,Plus,"+");
                 Button(g,Number,typed.Length>0?typed+"|":value.Custom+" fps");
             }else Hint(g,value.RateMode==0?"Recommended for smooth motion.":"Applies to slides, digits, popups and dragging.",188);
-            Hairline(g,Edge,234,W-Edge);
+            Hairline(g,Edge,228,W-Edge);
+            Label(g,"Animation speed",new RectangleF(Edge,240,120,36),13,Ink(250),true);
+            Segment(g,Speed,Speed+value.Speed,"Slow","Normal","Fast");
             Toggle(g,Reduce,"Reduce motion","Skip transitions and popup effects.",value.Reduced);
-            Hairline(g,Edge,308,W-Edge);
-            Line(g,"Long text",324,"Both widgets");
-            Segment(g,Always,Always+value.Marquee,"Always scroll","Hover only","Off");
+            Hairline(g,Edge,351,W-Edge);
+            Label(g,"Long text",new RectangleF(Edge,364,116,36),13,Ink(250),true);
+            Segment(g,Always,Always+value.Marquee,"Always","Hover only","Off");
         }else if(tab==CountdownTab){
             Toggle(g,Cycle,"Auto cycle","Move through your events when the widget is idle.",value.AutoCycle);
             Line(g,"Start after",170);
@@ -306,12 +309,14 @@ public sealed class GlassOptions : GlassPanel {
         if(i>=Small && i<=Large)value.Style=new GlassStyle(Value.Light,Value.Level,i==Small?75:i==Large?150:100,Value.Auto);
         if(i>=Match && i<=Custom){value.RateMode=i-Match;if(i==Custom && !keyboard)focused=Number;}
         if(i==Minus||i==Plus)value.Custom=Math.Max(10,Math.Min(500,value.Custom+(i==Plus?1:-1)));
+        if(i>=Speed && i<=Speed+2)value.Speed=i-Speed;
         if(i==Reduce)value.Reduced=!value.Reduced;
         if(i==Lock)value.Locked=!value.Locked;
         if(i==Snap)value.Snap=!value.Snap;
         if(i==Startup&&startupAvailable)value.Startup=!value.Startup;
         if(i>=Normal && i<=TopLayer){value.Top=i==TopLayer;value.Normal=i==Normal;}
         Commit();
+        if(i>=Speed && i<=Speed+2)Replay();
     }
     // A group is reached through its current choice.
     int Representative(int i){
@@ -320,7 +325,7 @@ public sealed class GlassOptions : GlassPanel {
         int chosen=group==Tabs?tab:group[0]==Auto?(Value.Auto?Auto:Value.Light?Day:Night):
             group[0]==Small?(Value.Percent==75?Small:Value.Percent==150?Large:Medium):group[0]==Match?Match+value.RateMode:
             group[0]==Normal?(value.Top?TopLayer:value.Normal?Normal:Desk):group[0]==Follow?(value.Manual?Manual:Follow):
-            group[0]==Always?Always+value.Marquee:group[0]==Idle?Idle+Array.IndexOf(Preferences.IdleChoices,value.IdleMinutes):
+            group[0]==Speed?Speed+value.Speed:group[0]==Always?Always+value.Marquee:group[0]==Idle?Idle+Array.IndexOf(Preferences.IdleChoices,value.IdleMinutes):
             Period+Array.IndexOf(Preferences.SwitchChoices,value.SwitchSeconds);
         return chosen;
     }

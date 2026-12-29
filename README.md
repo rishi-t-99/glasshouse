@@ -54,7 +54,7 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 ### Widget manager
 - Choose **Manage widgets...** from any right-click menu or the tray icon.
 - Show or hide each widget, see what it is doing and reset its position.
-- Widgets form out of a small drop of glass when you show them and melt away when you hide them. **Reduce motion** turns this off.
+- Widgets form out of a small drop of glass when you show them and melt away when you hide them. Set the speed under **Settings → Motion**. **Reduce motion** turns this off.
 - **Find** lifts a widget above other windows for a moment and draws a ring around it.
 
 ### Search bar

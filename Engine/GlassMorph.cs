@@ -16,7 +16,11 @@ namespace Glasshouse.Rendering {
 // walked backwards. All of it is worked out per pixel from the finished frame
 // and its bare glass, so widgets and popups share one effect.
 public sealed class GlassMorph {
-    public const int Appear=780,Vanish=560;
+    const int Appear=560,Vanish=400;
+    static readonly float[] Pace={1.6f,1,.62f};
+    public static int Speed=1;
+    static int Timed(int milliseconds){return (int)(milliseconds*Pace[Speed]);}
+    public static int Leaving {get{return Timed(Vanish);}}
     const float Band=20;
     readonly Stopwatch watch=new Stopwatch();
     bool active,leaving;
@@ -31,7 +35,7 @@ public sealed class GlassMorph {
     // The anchor is where the drop lands, from 0 to 1 across the card.
     public void Start(bool appear,int milliseconds=0,float x=.5f,float y=.5f){
         active=true;leaving=!appear;walled=false;watch.Reset();
-        duration=milliseconds>0?milliseconds:appear?Appear:Vanish;anchorX=x;anchorY=y;
+        duration=Timed(milliseconds>0?milliseconds:appear?Appear:Vanish);anchorX=x;anchorY=y;
     }
     public void Stop(){
         active=false;watch.Reset();

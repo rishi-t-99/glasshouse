@@ -50,6 +50,8 @@ sealed partial class Widget {
             test.HandleKey(Keys.D9);test.HandleKey(Keys.D0);test.HandleKey(Keys.Enter);
             VerifyMotion(Desktop.Limit==90 && DisplayFrames.Target(90,60)==60,"custom cap and monitor ceiling");
             using(var b=test.Snapshot())b.Save("custom.png",ImageFormat.Png);
+            test.Go(GlassOptions.Speed+1);test.HandleKey(Keys.Right);
+            VerifyMotion(test.Choices.Speed==2 && GlassMorph.Speed==2 && test.Opening,"faster glass, shown at once");
             test.Go(GlassOptions.Always);test.HandleKey(Keys.Right);
             VerifyMotion(test.Choices.Marquee==1,"hover only");
             test.Go(GlassOptions.Reduce);test.HandleKey(Keys.Space);

@@ -95,6 +95,8 @@ static class Verify {
                 p.IdleMinutes=idle;p.SwitchSeconds=period;p.Write(file);
                 Require(Preferences.Read(file).Equals(p),"round trip");
             }
+            Require(p.Speed==1,"normal speed for older settings");
+            foreach(int speed in new[]{0,2,1}){p.Speed=speed;p.Write(file);Require(Preferences.Read(file).Equals(p),"speed round trip");}
         }finally{
             System.IO.File.Delete(Preferences.FileName(file));System.IO.Directory.Delete(root);
         }

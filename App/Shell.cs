@@ -74,7 +74,7 @@ sealed partial class Shell : ApplicationContext {
         state=settings;store=storage;fonts=type;testing=test;
         glassFile=Path.Combine(test?Environment.CurrentDirectory:store.Folder,"glass.txt");
         prefs=Preferences.Read(glassFile,state.@lock,state.top);
-        Desktop.Reduced=prefs.Reduced;Desktop.Limit=prefs.Limit;
+        Desktop.Reduced=prefs.Reduced;Desktop.Limit=prefs.Limit;GlassMorph.Speed=prefs.Speed;
         window=new HiddenWindow(this,test?"Glasshouse checks":"Glasshouse");
         Wallpaper=new WallpaperWatcher(window,Frost,WallpaperChanged);
         slots.Add(CountdownSlot());
@@ -143,7 +143,7 @@ sealed partial class Shell : ApplicationContext {
             Finish(slot);
             if(save && old.Depart()){
                 slot.Leaving=old;
-                slot.Ending=new Timer{Interval=GlassMorph.Vanish+60};
+                slot.Ending=new Timer{Interval=GlassMorph.Leaving+60};
                 slot.Ending.Tick+=delegate{Finish(slot);};
                 slot.Ending.Start();
             }else old.Dispose();
@@ -216,7 +216,7 @@ sealed partial class Shell : ApplicationContext {
     // Preferences
     public void Preview(Preferences next){
         prefs=next;
-        Desktop.Limit=prefs.Limit;Desktop.Reduced=prefs.Reduced;
+        Desktop.Limit=prefs.Limit;Desktop.Reduced=prefs.Reduced;GlassMorph.Speed=prefs.Speed;
         state.@lock=prefs.Locked;state.top=prefs.Top;
         Refresh();
     }

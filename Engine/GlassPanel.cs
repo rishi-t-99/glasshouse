@@ -24,7 +24,7 @@ public abstract class GlassPanel : Form {
     }
     readonly GlassMorph opening=new GlassMorph();
     // Menus come up quicker than windows, since they are opened far more often.
-    protected virtual int OpeningTime {get{return 520;}}
+    protected virtual int OpeningTime {get{return 380;}}
     int logicalHeight;
     readonly int logicalWidth;
     readonly float radius;
@@ -214,6 +214,10 @@ public abstract class GlassPanel : Form {
         showing=true;
         if(!NativeInputs && Desktop.Animations)opening.Start(true,OpeningTime,flipX?.94f:fromEdge?.06f:.5f,flipY?.94f:fromEdge?.06f:.5f);
         PresentPanel();
+    }
+    // Shows a newly chosen speed on the window itself.
+    protected void Replay(){
+        if(showing && !NativeInputs && Desktop.Animations){opening.Start(true,OpeningTime);PresentPanel();}
     }
     internal bool Opening {get{return opening.Active;}}
     void PresentPanel(){

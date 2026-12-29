@@ -40,7 +40,7 @@ Turn on **Auto cycle** in the Countdown menu or under **Settings → Countdown**
 
 ## Motion and behaviour
 
-- Right-click and open Settings. Press Ctrl+Tab to switch tabs. Under Motion, Match display is recommended. Select 60 fps, 30 fps or Custom to cap motion and dragging. For Custom, select the number, type a value from 10 to 500 and press Enter, or click the minus and plus buttons. The display limits the effective rate. Reduce motion skips slides, rolls, theme transitions and popup animation.
+- Right-click and open Settings. Press Ctrl+Tab to switch tabs. Under Motion, Match display is recommended. Select 60 fps, 30 fps or Custom to cap motion and dragging. For Custom, select the number, type a value from 10 to 500 and press Enter, or click the minus and plus buttons. The display limits the effective rate. **Animation speed** sets how fast widgets, menus and windows form and melt: Normal takes 560 ms for a widget and 260 ms for a menu, Slow is 1.6 times that and Fast is 0.62 times. Choosing one replays it on the settings window. Reduce motion skips slides, rolls, theme transitions and popup animation.
 - Under Behaviour, choose Normal for a regular stacking order, Desktop only to keep the widget behind other windows, or Always on top. Lock position disables dragging.
 - Drag the title or footer to the top centre or any corner of the monitor’s working area. The visible card sits 14 logical pixels from each snapped edge, independent of widget size. The gap follows Windows display scaling. Positions on the previous exact snap points update when Glasshouse opens. The edge catches within about 18 logical pixels. Release to place the widget, drag away by more than 36 logical pixels to break free, or hold Shift to bypass snapping. Turn off Snap to desktop to disable it.
 
@@ -56,7 +56,7 @@ Motion uses elapsed time and Windows compositor timing to follow the selected fr
 
 ## Testing the menu and settings
 
-1. Right-click each widget and the tray icon. Each has its own commands. All form from a drop of clear glass at the pointer in 380 ms when Windows animations are enabled. Try the menu near the screen edges.
+1. Right-click each widget and the tray icon. Each has its own commands. All form from a drop of clear glass at the pointer in about a quarter of a second when Windows animations are enabled. Try the menu near the screen edges.
 2. Move through the rows using Up, Down, Home and End, or type a first letter. Enter or Space activates the highlighted action. Right opens a submenu and Left or Esc returns from it. Switches and ticks leave the menu open. Esc and clicking outside dismiss the menu. Move the pointer diagonally into a submenu and check that it stays open.
 3. Choose **Manage widgets...**. Turn each widget off and on, then try Find with another window covering the widget. It should return behind that window after about two seconds.
 4. Choose **Settings...**. Use Tab and Shift+Tab to move between controls. On the slider, arrows adjust the value, Shift+arrows make larger changes, and Home and End select the extremes. Enter on the slider applies the preview. Esc restores your previous appearance.
