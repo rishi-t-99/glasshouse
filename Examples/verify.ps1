@@ -14,7 +14,7 @@ if($LabelProbe){
     if($LASTEXITCODE){throw 'Probe failed'}
     return
 }
-& $compiler @mediaRefs /define:MUSIC_CHECKS /nologo /platform:x64 /optimize+ /codepage:65001 "/resource:$root\Engine\Fonts\Inter.ttf,Inter.ttf" "/out:$folder\Verify.exe" /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Runtime.Serialization.dll $src "$PSScriptRoot\Verify.cs" "$PSScriptRoot\MusicChecks.cs" "$PSScriptRoot\CardComparisons.cs"
+& $compiler @mediaRefs /define:MUSIC_CHECKS /nologo /platform:x64 /optimize+ /codepage:65001 "/resource:$root\Engine\Fonts\Inter-Regular.gz,Inter-Regular.gz" "/resource:$root\Engine\Fonts\Inter-Bold.gz,Inter-Bold.gz" "/out:$folder\Verify.exe" /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Runtime.Serialization.dll $src "$PSScriptRoot\Verify.cs" "$PSScriptRoot\MusicChecks.cs" "$PSScriptRoot\CardComparisons.cs"
 if($LASTEXITCODE){throw 'Check compilation failed'}
 Push-Location -LiteralPath $folder
 try {

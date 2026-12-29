@@ -250,7 +250,7 @@ static class MusicChecks {
         Check(Pager.Hit(1,0,268,130,1)<0 && Pager.Hit(2,0,309,130,1)==5 &&
               Pager.Hit(7,3,268,130,1)==13 && Pager.Hit(2,0,27,130,.75f,68)==4,"page hit regions");
         foreach(string slug in "spotify applemusic youtubemusic youtube vlcmediaplayer googlechrome firefox microsoftedge brave".Split(' ')){
-            foreach(string ext in new[]{".png",".svg"})
+            foreach(string ext in new[]{".png"})
                 using(var stream=typeof(MusicCard).Assembly.GetManifestResourceStream("source."+slug+ext))
                     Check(stream!=null && stream.Length>100,"bundled "+slug+ext);
         }

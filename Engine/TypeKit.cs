@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -13,28 +14,27 @@ namespace Glasshouse.Rendering {
 public sealed class TypeKit:IDisposable {
     readonly PrivateFontCollection local=new PrivateFontCollection();
     readonly Dictionary<string,Font> cache=new Dictionary<string,Font>();
-    readonly IntPtr buffer,registration;
+    // Regular and bold share one family. They are packed in the executable.
+    static readonly string[] Files={"Inter-Regular.gz","Inter-Bold.gz"};
+    readonly IntPtr[] buffers=new IntPtr[2],registrations=new IntPtr[2];
     [DllImport("gdi32")] static extern IntPtr AddFontMemResourceEx(IntPtr data,uint length,IntPtr reserved,ref uint count);
     [DllImport("gdi32")] static extern bool RemoveFontMemResourceEx(IntPtr handle);
     public readonly FontFamily Display,Text,Strong;
     public TypeKit(){
         try{
-            using(var stream=typeof(TypeKit).Assembly.GetManifestResourceStream("Inter.ttf")){
-                if(stream==null)throw new InvalidOperationException("Missing embedded Inter.ttf resource.");
-                int length=checked((int)stream.Length);
-                buffer=Marshal.AllocHGlobal(length);
-                var chunk=new byte[32768];
-                for(int offset=0;offset<length;){
-                    int read=stream.Read(chunk,0,Math.Min(length-offset,chunk.Length));
-                    if(read==0)throw new EndOfStreamException();
-                    Marshal.Copy(chunk,0,IntPtr.Add(buffer,offset),read);
-                    offset+=read;
+            for(int i=0;i<Files.Length;i++)using(var packed=typeof(TypeKit).Assembly.GetManifestResourceStream(Files[i])){
+                if(packed==null)throw new InvalidOperationException("Missing embedded "+Files[i]+" resource.");
+                using(var stream=new GZipStream(packed,CompressionMode.Decompress))using(var plain=new MemoryStream(196608)){
+                    stream.CopyTo(plain);
+                    int length=(int)plain.Length;
+                    buffers[i]=Marshal.AllocHGlobal(length);
+                    Marshal.Copy(plain.GetBuffer(),0,buffers[i],length);
+                    uint count=0;
+                    registrations[i]=AddFontMemResourceEx(buffers[i],(uint)length,IntPtr.Zero,ref count);
+                    local.AddMemoryFont(buffers[i],length);
                 }
-                uint count=0;
-                registration=AddFontMemResourceEx(buffer,(uint)length,IntPtr.Zero,ref count);
-                local.AddMemoryFont(buffer,length);
-                Display=Text=Strong=local.Families[0];
             }
+            Display=Text=Strong=local.Families[0];
         }catch{Dispose();throw;}
     }
     public Font Get(float size,int type){
@@ -54,8 +54,8 @@ public sealed class TypeKit:IDisposable {
         if(disposed)return;disposed=true;
         foreach(var f in cache.Values)f.Dispose();
         if(Text!=null)Text.Dispose();local.Dispose();
-        if(registration!=IntPtr.Zero)RemoveFontMemResourceEx(registration);
-        Marshal.FreeHGlobal(buffer);
+        foreach(var item in registrations)if(item!=IntPtr.Zero)RemoveFontMemResourceEx(item);
+        foreach(var item in buffers)Marshal.FreeHGlobal(item);
     }
 }
 }

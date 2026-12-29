@@ -234,6 +234,14 @@ public abstract class GlassPanel : Form {
         finally{painting=false;}
         if(opening.Active || fill.Active)frames.Request();
     }
+    protected override void OnFormClosed(FormClosedEventArgs e){
+        base.OnFormClosed(e);
+        if(!showing || disposed || NativeInputs || background==null || !Desktop.Animations || !Desktop.Closing)return;
+        try{
+            new GlassGhost(controls,background,frost,Bounds,ScaleFactor,radius,OpeningTime*3/4,
+                new PointF(flipX?.94f:fromEdge?.06f:.5f,flipY?.94f:fromEdge?.06f:.5f),opening.Formed).Show();
+        }catch(System.ComponentModel.Win32Exception){}
+    }
     protected override void OnVisibleChanged(EventArgs e){
         if(!Visible)showing=false;
         base.OnVisibleChanged(e);

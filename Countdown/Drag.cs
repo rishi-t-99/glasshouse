@@ -12,8 +12,8 @@ sealed partial class Widget {
     Point grab;
     Screen dragScreen;
     bool inDragFrame,dirtyDrag,updatingPosition;
-    Func<Point> dragProbe;
-    Action<double> recordDrag;
+    Func<Point> dragProbe=null;
+    Action<double> recordDrag=null;
     bool suppressRelease;
 
     void BeginMove(Point anchor,int limit=-1){

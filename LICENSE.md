@@ -24,4 +24,4 @@ SOFTWARE.
 
 ## Third-Party Assets
 
-- **Inter font** (`Engine/Fonts/Inter.ttf`) — licensed under the [SIL Open Font License 1.1](Engine/Fonts/OFL.txt).
+- **Inter font** (`Engine/Fonts/Inter-Regular.gz` and `Inter-Bold.gz`, static regular and bold cut from Inter 4.001 without layout tables) — licensed under the [SIL Open Font License 1.1](Engine/Fonts/OFL.txt).

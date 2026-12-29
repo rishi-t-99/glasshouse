@@ -47,10 +47,14 @@ sealed class SearchService : IDisposable {
         thread.SetApartmentState(ApartmentState.STA);thread.Start();
     }
     // Called when the bar opens, so a newly installed app appears by the next search.
-    public void RefreshApps(){refresh=true;wake.Set();}
+    public void RefreshApps(){
+        if(listed.IsRunning && listed.ElapsedMilliseconds<60000)return;
+        refresh=true;wake.Set();
+    }
+    readonly System.Diagnostics.Stopwatch listed=new System.Diagnostics.Stopwatch();
     void Work(){
         while(!disposed){
-            if(refresh){refresh=false;var next=Shell32.Apps();if(next.Count>0)apps=next;}
+            if(refresh){refresh=false;var next=Shell32.Apps();if(next.Count>0)apps=next;listed.Restart();}
             string path=null;
             lock(icons)if(wanted.Count>0)path=wanted.Dequeue();
             if(path==null){wake.WaitOne();continue;}
@@ -67,7 +71,7 @@ sealed class SearchService : IDisposable {
         lock(icons){
             Bitmap image;
             if(!icons.TryGetValue(path,out image)){
-                if(icons.Count>400){
+                if(icons.Count>200){
                     foreach(var old in icons.Values)if(old!=null)old.Dispose();
                     icons.Clear();wanted.Clear();
                 }
@@ -97,6 +101,8 @@ sealed class SearchService : IDisposable {
         if(words.Length==0)return best;
         for(int pass=0;pass<2;pass++){
             bool fuzzy=pass==1;
+            var needed=new ulong[words.Length];
+            for(int i=0;i<words.Length;i++)needed[i]=Matcher.Letters(words[i]);
             foreach(var app in apps){
                 int score=Matcher.Score(app.Name,null,words,fuzzy);
                 if(score==0)continue;
@@ -112,7 +118,7 @@ sealed class SearchService : IDisposable {
                 var merge=new object();
                 Parallel.ForEach(files.Folders,delegate{return new List<SearchResult>();},delegate(KeyValuePair<string,FileEntry[]> folder,ParallelLoopState loop,List<SearchResult> mine){
                     if(stale())loop.Stop();
-                    else Look(folder,words,fuzzy,mine);
+                    else Look(folder,words,needed,fuzzy,mine);
                     return mine;
                 },delegate(List<SearchResult> mine){lock(merge)foreach(var item in mine)Insert(best,item);});
                 if(stale())return null;
@@ -122,9 +128,13 @@ sealed class SearchService : IDisposable {
         }
         return stale()?null:best;
     }
-    void Look(KeyValuePair<string,FileEntry[]> folder,string[] words,bool fuzzy,List<SearchResult> best){
+    void Look(KeyValuePair<string,FileEntry[]> folder,string[] words,ulong[] needed,bool fuzzy,List<SearchResult> best){
         string parent=Path.GetFileName(folder.Key);
+        // Words the folder's own name can satisfy must not rule out its files.
+        ulong common=0,around=words.Length>1?Matcher.Letters(parent):0;
+        if(!fuzzy)foreach(ulong word in needed)if((word&~around)!=0)common|=word;
         foreach(var item in folder.Value){
+            if((common&~item.Letters)!=0)continue;
             int score=Matcher.Score(item.Name,parent,words,fuzzy);
             if(score==0)continue;
             double total=score+Recent(item.Written)+(item.Folder?4:0)-Math.Min(8,item.Name.Length/12.0);

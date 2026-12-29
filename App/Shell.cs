@@ -393,7 +393,7 @@ sealed partial class Shell : ApplicationContext {
     }
     public void Quit(){
         if(closing)return;
-        closing=true;
+        closing=true;Desktop.Closing=false;
         tray.Visible=false;
         if(menu!=null)menu.Close();
         if(manager!=null)manager.Close();

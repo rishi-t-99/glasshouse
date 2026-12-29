@@ -5,3 +5,4 @@
 *.webp binary
 *.exe binary
 *.dll binary
+*.gz binary

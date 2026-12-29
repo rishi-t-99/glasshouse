@@ -9,6 +9,7 @@ namespace Glasshouse.Search {
 
 struct FileEntry {
     public string Name;
+    public ulong Letters;
     public long Written;
     public bool Folder;
 }
@@ -86,7 +87,10 @@ sealed class FileIndex : IDisposable {
         }
         if(stopped)return;
         foreach(var pair in folders)if(!seen.Contains(pair.Key))Drop(pair.Key);
-        ready=true;
+        if(!ready){
+            // Reading a whole profile leaves a lot of short-lived memory behind.
+            ready=true;GC.Collect(2,GCCollectionMode.Optimized,false);
+        }
     }
     void Scan(string top,HashSet<string> seen){
         var stack=new Stack<string>();stack.Push(top);
@@ -203,7 +207,7 @@ sealed class FileIndex : IDisposable {
                 if(data.Name=="." || data.Name==".." || (data.Attributes&6)!=0)continue;
                 bool folder=(data.Attributes&16)!=0;
                 if(folder && ((data.Attributes&1024)!=0 && (data.Tag==0xA0000003 || data.Tag==0xA000000C) || Skipped(data.Name)))continue;
-                list.Add(new FileEntry{Name=data.Name,Folder=folder,
+                list.Add(new FileEntry{Name=data.Name,Letters=Matcher.Letters(data.Name),Folder=folder,
                     Written=((long)data.Written.dwHighDateTime<<32)|(uint)data.Written.dwLowDateTime});
             }while(FindNextFileW(handle,out data));
         }finally{FindClose(handle);}

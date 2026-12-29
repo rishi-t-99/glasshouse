@@ -49,6 +49,8 @@ public static class Desktop {
     [DllImport("user32")]static extern bool SystemParametersInfo(uint action,uint unused,out int result,uint flags);
     public static int Limit;
     public static bool Reduced;
+    // Off while the app quits, when nothing is left to draw a closing effect.
+    public static bool Closing=true;
     public static bool Animations{get{int value;return !Reduced && SystemParametersInfo(0x1042,0,out value,0)&&value!=0;}}
     public static void Layer(IntPtr h,bool top,bool normal=false){
         SetWindowLongPtrW(h,-8,top||normal?IntPtr.Zero:GetShellWindow());

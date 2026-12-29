@@ -15,7 +15,7 @@ Open NoteCard.png in the working directory. The example draws a differently size
 
 ## Build your own host
 
-1. Run `& .\Engine\build.ps1`. Reference the resulting Engine/Glasshouse.Rendering.dll in your x64 project and import `Glasshouse.Rendering`. Ship the DLL beside the host and retain Fonts/OFL.txt. For a single executable, follow the parent build script and compile the engine sources with Inter.ttf and OFL.txt as embedded resources.
+1. Run `& .\Engine\build.ps1`. Reference the resulting Engine/Glasshouse.Rendering.dll in your x64 project and import `Glasshouse.Rendering`. Ship the DLL beside the host and retain Fonts/OFL.txt. For a single executable, follow the parent build script and compile the engine sources with Inter-Regular.gz, Inter-Bold.gz and OFL.txt as embedded resources.
 2. Keep a TypeKit and a Frost alive for the window. Create GlassCard with a display scale multiplied by widget zoom, then width, height and corner radius in logical units. Recreate the card after a size or DPI change. The bitmaps include room for the outer shadow.
 3. For real wallpaper, call Frost.Reload() at startup. Pass monitor bounds and the top-left of the entire window in physical desktop pixels to RenderGlass. Pass the accent and GlassStyle. Reuse the cache across moves. A WallpaperWatcher can watch Frost.ThemeFolder and handle shell notifications. See App/Shell.cs for integration. SetTestMap transfers ownership of the supplied test bitmap to Frost.
 4. Clear Content to transparent before redrawing. Use Setup on a fresh Graphics to transform into card coordinates. Use Ink for theme-aware text. Keep stationary overlays on Chrome. Compose the layers and present Frame. The card owns Back, Content, Chrome and Frame. Dispose the card before its fonts.

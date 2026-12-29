@@ -11,7 +11,7 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 <p>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2011%20x64-0078D6?style=flat-square&logo=windows11&logoColor=white" />
   <img alt="Language" src="https://img.shields.io/github/languages/top/rishi-t-99/glasshouse?style=flat-square" />
-  <img alt="Download size" src="https://img.shields.io/badge/size-~1.2%20MB-blueviolet?style=flat-square" />
+  <img alt="Download size" src="https://img.shields.io/badge/size-~0.65%20MB-blueviolet?style=flat-square" />
   <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-none-lightgrey?style=flat-square" />
   <a href="LICENSE.md"><img alt="License" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" /></a>
 </p>
@@ -67,6 +67,7 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 
 ### Shared engine
 - **Adaptive glass:** samples your wallpaper and switches between light and dark glass automatically, or set Auto, Light or Dark yourself.
+- **Glass effect:** widgets, menus and windows form from a drop of clear glass that bends the wallpaper behind it, and melt away when closed.
 - **Settings:** glass tint and blur, size (Small, Medium, Large, or 75% to 150%), motion (match your display's refresh rate, or cap the frame rate), startup, position lock and window layering.
 - **Snapping:** drag to snap to the top centre or screen corners. Hold Shift to bypass it.
 - Smooth spring animations, tuned for high refresh rate displays.
@@ -75,7 +76,7 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 
 | Metric | Value |
 | :--- | :--- |
-| Download size | about 1.2 MB |
+| Download size | about 0.65 MB |
 | Idle CPU | about 0% |
 | RAM | roughly 30 to 50 MB in Task Manager on my PC |
 | External dependencies | None on Windows 11 x64 |

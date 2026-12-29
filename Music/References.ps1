@@ -1,6 +1,6 @@
 # Source marks are shipped locally. The PNG masks are rasterized from the adjoining SVG paths.
 foreach($asset in Get-ChildItem -LiteralPath "$PSScriptRoot\Icons" -File){
-    if($asset.Extension -in '.svg','.png'){"/resource:$($asset.FullName),source.$($asset.Name)"}
+    if($asset.Extension -eq '.png'){"/resource:$($asset.FullName),source.$($asset.Name)"}
 }
 "/resource:$PSScriptRoot\..\THIRD_PARTY_NOTICES,THIRD_PARTY_NOTICES"
 # Resolve Windows 11's own WinRT metadata and .NET Framework projections.

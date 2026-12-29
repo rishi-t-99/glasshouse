@@ -57,8 +57,12 @@ static class SearchTests {
         // A large listing, searched the way the bar does it.
         var words=Matcher.Words("glass pan");int hits=0;
         var names=new string[300000];for(int i=0;i<names.Length;i++)names[i]="Report "+i+(i%1000==0?" GlassPanel.cs":" draft notes.docx");
+        var letters=Array.ConvertAll(names,Matcher.Letters);ulong need=Matcher.Letters("glass")|Matcher.Letters("pan");
+        var order=new int[names.Length];for(int i=0;i<order.Length;i++)order[i]=i;
+        foreach(string name in new[]{"Glass Panel.cs","r\u00e9sum\u00e9 2026.pdf","\u65e5\u672c\u8a9e.txt"})foreach(string word in Matcher.Words(name))
+            Require((Matcher.Letters(word)&~Matcher.Letters(name))==0,"letter filter keeps "+name);
         var time=Stopwatch.StartNew();
-        foreach(string name in names)if(Matcher.Score(name,"Documents",words,false)>0)hits++;
+        foreach(int i in order)if((need&~letters[i])==0 && Matcher.Score(names[i],"Documents",words,false)>0)hits++;
         Require(hits==300,"large listing");
         Console.WriteLine("Matching, sums, live index, ranking and history passed. 300,000 names in "+time.ElapsedMilliseconds+" ms.");
     }

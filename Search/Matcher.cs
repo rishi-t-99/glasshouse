@@ -22,6 +22,16 @@ static class Matcher {
         }
         return list.ToArray();
     }
+    // Which letters and digits a name contains, one bit each. Most names are
+    // ruled out by this single comparison without looking at the text.
+    public static ulong Letters(string name){
+        ulong bits=0;
+        for(int i=0;i<name.Length;i++){
+            char c=fold[name[i]];
+            bits|=1UL<<(c>='a'&&c<='z'?c-'a':c>='0'&&c<='9'?26+c-'0':36+(c%28));
+        }
+        return bits;
+    }
     static bool Starts(string name,int i){
         if(i==0)return true;
         char before=name[i-1],here=name[i];

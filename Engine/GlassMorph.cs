@@ -25,6 +25,10 @@ public sealed class GlassMorph {
     readonly Stopwatch watch=new Stopwatch();
     bool active,leaving;
     int duration=Appear;
+    double skipped;
+    // How far the card has formed, from 0 to 1.
+    public double Formed {get{return !active?1:leaving?1-Elapsed:Elapsed;}}
+    double Elapsed {get{return Math.Min(1,skipped+watch.Elapsed.TotalMilliseconds/duration);}}
     float anchorX=.5f,anchorY=.5f;
     int[] front,glass,wall,red,green,blue,spare;
     int wallWidth,wallHeight,wallX,wallY;
@@ -33,9 +37,10 @@ public sealed class GlassMorph {
 
     // The clock starts with the first frame, not while the widget is loading.
     // The anchor is where the drop lands, from 0 to 1 across the card.
-    public void Start(bool appear,int milliseconds=0,float x=.5f,float y=.5f){
+    // Skip is how much of the path is already behind it, for one that was cut short.
+    public void Start(bool appear,int milliseconds=0,float x=.5f,float y=.5f,double skip=0){
         active=true;leaving=!appear;walled=false;watch.Reset();
-        duration=Timed(milliseconds>0?milliseconds:appear?Appear:Vanish);anchorX=x;anchorY=y;
+        duration=Timed(milliseconds>0?milliseconds:appear?Appear:Vanish);anchorX=x;anchorY=y;skipped=Math.Max(0,Math.Min(.95,skip));
     }
     public void Stop(){
         active=false;watch.Reset();
@@ -53,7 +58,7 @@ public sealed class GlassMorph {
     public void Paint(Bitmap frame,Bitmap back,Frost frost,Rectangle monitor,Point origin,float scale,float corner){
         if(!active)return;
         if(!watch.IsRunning)watch.Start();
-        double t=watch.Elapsed.TotalMilliseconds/duration;
+        double t=Elapsed;
         if(t>=1){
             bool clear=leaving;
             Stop();
