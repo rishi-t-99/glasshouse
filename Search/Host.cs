@@ -22,7 +22,7 @@ sealed partial class Shell {
     SearchBar bar;
     int shortcut;
     Point? searchPlace;
-    bool shortcutTaken;
+    bool shortcutTaken,allDrives=true;
     public bool SearchOn {get{return search!=null;}}
     public string SearchStatus {
         get{
@@ -43,14 +43,15 @@ sealed partial class Shell {
             if(fields.Length>1 && Int32.TryParse(fields[1],out n) && n>=0 && n<Shortcuts.Length)shortcut=n;
             int x,y;
             if(fields.Length==4 && Int32.TryParse(fields[2],out x) && Int32.TryParse(fields[3],out y))searchPlace=new Point(x,y);
-            for(int i=1;i<lines.Length;i++)if(lines[i].Trim().Length>0)searchFolders.Add(lines[i].Trim());
+            for(int i=1;i<lines.Length;i++)if(lines[i]=="-drives")allDrives=false;
+                else if(lines[i].Trim().Length>0)searchFolders.Add(lines[i].Trim());
             if(fields[0]=="on")EnableSearch(true,false);
         }catch(IOException){}catch(UnauthorizedAccessException){}
     }
     void SaveSearch(){
         if(testing)return;
         try{
-            var lines=new List<string>{(search!=null?"on|":"off|")+shortcut+(searchPlace.HasValue?"|"+searchPlace.Value.X+"|"+searchPlace.Value.Y:"")};lines.AddRange(searchFolders);
+            var lines=new List<string>{(search!=null?"on|":"off|")+shortcut+(searchPlace.HasValue?"|"+searchPlace.Value.X+"|"+searchPlace.Value.Y:"")};if(!allDrives)lines.Add("-drives");lines.AddRange(searchFolders);
             Directory.CreateDirectory(store.Folder);File.WriteAllLines(SearchFile,lines);
         }catch(Exception e){MessageBox.Show(e.Message,"Could not save search settings");}
     }
@@ -59,11 +60,31 @@ sealed partial class Shell {
         StopSearch();
         if(on){
             StartWallpaper();
-            search=new SearchService(store.Folder,Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),searchFolders,SearchCommands);
+            search=new SearchService(store.Folder,Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),SearchPlaces(),SearchCommands,allDrives?Drives():null);
             BindShortcut();
         }
         if(save)SaveSearch();
         if(manager!=null)manager.Reload();
+    }
+    // Pictures, Videos and the rest can be moved to another drive, and Windows
+    // keeps a shared set for everyone on the PC.
+    IEnumerable<string> SearchPlaces(){
+        var list=new List<string>(searchFolders);
+        foreach(var place in new[]{Environment.SpecialFolder.MyPictures,Environment.SpecialFolder.MyVideos,Environment.SpecialFolder.MyMusic,
+            Environment.SpecialFolder.MyDocuments,Environment.SpecialFolder.DesktopDirectory,Environment.SpecialFolder.CommonPictures,
+            Environment.SpecialFolder.CommonVideos,Environment.SpecialFolder.CommonMusic,Environment.SpecialFolder.CommonDocuments,Environment.SpecialFolder.CommonDesktopDirectory}){
+            string path=Environment.GetFolderPath(place);
+            if(path.Length>0)list.Add(path);
+        }
+        return list;
+    }
+    // Built-in drives only. Network and USB drives can be slow or disappear.
+    static List<string> Drives(){
+        var list=new List<string>();
+        foreach(var drive in DriveInfo.GetDrives())
+            try{if(drive.DriveType==DriveType.Fixed && drive.IsReady)list.Add(drive.RootDirectory.FullName);}
+            catch(IOException){}catch(UnauthorizedAccessException){}
+        return list;
     }
     void StopSearch(){
         if(bar!=null)bar.Finish();
@@ -136,7 +157,11 @@ sealed partial class Shell {
             int n=i;
             list.Add(new MenuEntry{Title=Shortcuts[n],Kind=MenuKind.Choice,State=delegate{return shortcut==n;},Invoke=delegate{ChooseShortcut(n);}});
         }
-        list.Add(new MenuEntry{Title="Also search",Kind=MenuKind.Caption});
+        list.Add(new MenuEntry{Title="Where to look",Kind=MenuKind.Caption});
+        list.Add(new MenuEntry{Title="All built-in drives",Kind=MenuKind.Switch,State=delegate{return allDrives;},Invoke=delegate{
+            allDrives=!allDrives;
+            if(search!=null)EnableSearch(true);else SaveSearch();
+        }});
         foreach(string path in searchFolders.ToArray()){
             string folder=path;
             list.Add(new MenuEntry{Title=folder.Length>34?folder.Substring(0,10)+"..."+folder.Substring(folder.Length-21):folder,Kind=MenuKind.Switch,

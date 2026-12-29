@@ -4,6 +4,30 @@ using System.Globalization;
 
 namespace Glasshouse.Search {
 
+enum MediaKind : byte {None,Image,Video,Audio,Document}
+
+// Lets words such as "videos" or "photos" stand for a type of file.
+static class Media {
+    static readonly Dictionary<string,MediaKind> types=Table(
+        "jpg jpeg jfif png gif webp heic heif avif bmp tif tiff svg ico raw cr2 cr3 nef arw dng psd",
+        "mp4 mkv mov avi wmv webm m4v mpg mpeg flv 3gp mts m2ts ogv",
+        "mp3 flac wav m4a aac ogg opus wma aiff alac mid",
+        "pdf doc docx odt rtf txt md ppt pptx odp xls xlsx ods csv epub");
+    static readonly Dictionary<string,MediaKind> names=Table(
+        "image images photo photos picture pictures pic pics","video videos movie movies film films clip clips",
+        "audio song songs music","document documents doc docs");
+    static Dictionary<string,MediaKind> Table(params string[] lists){
+        var table=new Dictionary<string,MediaKind>(StringComparer.OrdinalIgnoreCase);
+        for(int i=0;i<lists.Length;i++)foreach(string item in lists[i].Split(' '))table[item]=(MediaKind)(i+1);
+        return table;
+    }
+    public static MediaKind Of(string name){
+        int dot=name.LastIndexOf('.');MediaKind kind;
+        return dot>0 && name.Length-dot<=6 && types.TryGetValue(name.Substring(dot+1),out kind)?kind:MediaKind.None;
+    }
+    public static MediaKind Named(string word){MediaKind kind;return names.TryGetValue(word,out kind)?kind:MediaKind.None;}
+}
+
 // Scores a name against the typed words. Everything here is pure and runs on
 // a worker thread, so it can be checked without a window or a disk.
 static class Matcher {
@@ -87,12 +111,14 @@ static class Matcher {
     }
     // Every word has to match somewhere. A word may name the folder instead,
     // so "glasshouse readme" finds the right one among many.
-    public static int Score(string name,string folder,string[] words,bool fuzzy){
+    public static int Score(string name,string folder,string[] words,bool fuzzy,MediaKind[] asked=null,MediaKind kind=MediaKind.None){
         if(words.Length==0)return 0;
         int dot=name.LastIndexOf('.'),stem=dot>0?dot:name.Length,total=0;
         bool own=false;
-        foreach(string word in words){
+        for(int n=0;n<words.Length;n++){
+            string word=words[n];
             int score=Word(name,word,stem);
+            if(score<45 && kind!=MediaKind.None && asked!=null && asked[n]==kind)score=45;
             if(score==0 && fuzzy && Typo(name,word))score=28;
             if(score>0)own=true;
             else if(folder!=null && words.Length>1 && Word(folder,word,folder.Length)>=60)score=22;

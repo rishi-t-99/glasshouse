@@ -12,6 +12,7 @@ struct FileEntry {
     public ulong Letters;
     public long Written;
     public bool Folder;
+    public MediaKind Kind;
 }
 
 // Names, paths and dates of the user's files, held in memory only. It never
@@ -23,7 +24,9 @@ sealed class FileIndex : IDisposable {
     readonly Dictionary<string,FileSystemWatcher> watchers=new Dictionary<string,FileSystemWatcher>(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<string> dirty=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly AutoResetEvent wake=new AutoResetEvent(false);
-    readonly string home;
+    // Watched one level at a time. AppData and Windows change constantly and
+    // would otherwise flood the change notifications.
+    readonly HashSet<string> shallow=new HashSet<string>(StringComparer.OrdinalIgnoreCase),drives=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly string[] roots;
     volatile bool stopped,ready;
     bool rescan=true;
@@ -32,15 +35,13 @@ sealed class FileIndex : IDisposable {
     public int Count {get{return count;}}
     public IEnumerable<KeyValuePair<string,FileEntry[]>> Folders {get{return folders;}}
 
-    // Home is watched one level at a time. AppData changes constantly and
-    // would otherwise flood the change notifications.
-    public FileIndex(string profile,IEnumerable<string> extra){
-        home=profile;
+    public FileIndex(string profile,IEnumerable<string> extra,IEnumerable<string> disks=null){
         var list=new List<string>();
-        if(!String.IsNullOrEmpty(profile))list.Add(Trim(profile));
+        if(!String.IsNullOrEmpty(profile)){list.Add(Trim(profile));shallow.Add(Trim(profile));}
+        if(disks!=null)foreach(string disk in disks){drives.Add(disk);shallow.Add(disk);list.Add(disk);}
         foreach(string path in extra){
             string clean=Trim(path);
-            if(clean.Length>0 && !list.Exists(root=>Inside(clean,root) && !Hidden(clean,root)))list.Add(clean);
+            if(clean.Length>0 && !list.Exists(root=>Same(clean,root) || Inside(clean,root) && !Hidden(clean,root)))list.Add(clean);
         }
         roots=list.ToArray();
         new Thread(Run){IsBackground=true,Priority=ThreadPriority.BelowNormal,Name="Glasshouse file index"}.Start();
@@ -52,10 +53,15 @@ sealed class FileIndex : IDisposable {
     }
     static bool Skipped(string name){
         return name[0]=='.' || name[0]=='$' || Same(name,"node_modules") || Same(name,"AppData") || Same(name,"__pycache__") ||
-            Same(name,"System Volume Information");
+            Same(name,"System Volume Information") || Same(name,"steamapps") || Same(name,"XboxGames");
     }
+    // Windows and installed programs, at the top of a drive only. Your user
+    // folder is indexed by itself, so the rest of Users is left alone.
+    static readonly HashSet<string> system=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"Windows","Windows.old","Program Files",
+        "Program Files (x86)","ProgramData","Users","Recovery","PerfLogs","MSOCache","Config.Msi","OneDriveTemp"};
     static bool Same(string a,string b){return String.Equals(a,b,StringComparison.OrdinalIgnoreCase);}
-    static bool Hidden(string path,string root){
+    bool Hidden(string path,string root){
+        if(drives.Contains(root) && path.Length>root.Length && system.Contains(path.Substring(root.Length).Split('\\')[0]))return true;
         foreach(string part in path.Substring(root.Length).Split(new[]{'\\'},StringSplitOptions.RemoveEmptyEntries))
             if(Skipped(part))return true;
         return false;
@@ -82,7 +88,7 @@ sealed class FileIndex : IDisposable {
         var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(string root in roots){
             // Watch first, so a file saved during the scan is not missed.
-            Watch(root,!Same(root,Trim(home??"")));
+            Watch(root,!shallow.Contains(root));
             Scan(root,seen);
         }
         if(stopped)return;
@@ -103,7 +109,7 @@ sealed class FileIndex : IDisposable {
             Put(path,list);
             foreach(var item in list)if(item.Folder){
                 string next=Combine(path,item.Name);
-                if(home!=null && Same(path,Trim(home)))Watch(next,true);
+                if(shallow.Contains(path))Watch(next,true);
                 stack.Push(next);
             }
         }
@@ -120,7 +126,7 @@ sealed class FileIndex : IDisposable {
         foreach(var item in list)if(item.Folder){
             string next=Combine(path,item.Name);now.Add(next);
             if(!folders.ContainsKey(next)){
-                if(home!=null && Same(path,Trim(home)))Watch(next,true);
+                if(shallow.Contains(path))Watch(next,true);
                 Scan(next,null);
             }
         }
@@ -193,7 +199,8 @@ sealed class FileIndex : IDisposable {
     [DllImport("kernel32",CharSet=CharSet.Unicode,SetLastError=true)]static extern IntPtr FindFirstFileExW(string path,int level,out FindData data,int op,IntPtr filter,int flags);
     [DllImport("kernel32",CharSet=CharSet.Unicode)]static extern bool FindNextFileW(IntPtr handle,out FindData data);
     [DllImport("kernel32")]static extern bool FindClose(IntPtr handle);
-    static FileEntry[] List(string path){
+    FileEntry[] List(string path){
+        bool top=drives.Contains(path);
         FindData data;
         string pattern=Combine(path,"*");
         if(pattern.Length>240)pattern=pattern.StartsWith("\\\\")?"\\\\?\\UNC\\"+pattern.Substring(2):"\\\\?\\"+pattern;
@@ -206,8 +213,8 @@ sealed class FileIndex : IDisposable {
                 // Cloud folders carry other tags and are followed without downloading anything.
                 if(data.Name=="." || data.Name==".." || (data.Attributes&6)!=0)continue;
                 bool folder=(data.Attributes&16)!=0;
-                if(folder && ((data.Attributes&1024)!=0 && (data.Tag==0xA0000003 || data.Tag==0xA000000C) || Skipped(data.Name)))continue;
-                list.Add(new FileEntry{Name=data.Name,Letters=Matcher.Letters(data.Name),Folder=folder,
+                if(folder && ((data.Attributes&1024)!=0 && (data.Tag==0xA0000003 || data.Tag==0xA000000C) || Skipped(data.Name) || top && system.Contains(data.Name)))continue;
+                list.Add(new FileEntry{Name=data.Name,Letters=Matcher.Letters(data.Name),Folder=folder,Kind=folder?MediaKind.None:Media.Of(data.Name),
                     Written=((long)data.Written.dwHighDateTime<<32)|(uint)data.Written.dwLowDateTime});
             }while(FindNextFileW(handle,out data));
         }finally{FindClose(handle);}

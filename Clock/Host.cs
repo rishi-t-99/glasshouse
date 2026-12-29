@@ -27,19 +27,19 @@ sealed partial class Shell {
         catch(Exception e){MessageBox.Show(e.Message,"Could not save clock settings");}
     }
     List<MenuEntry> ClockMenu(WidgetSlot slot){
-        string[] names={"Follow Windows","12-hour","24-hour"};
-        var hours=new List<MenuEntry>();
-        for(int i=0;i<names.Length;i++){
-            int n=i;
-            hours.Add(new MenuEntry{Title=names[n],Kind=MenuKind.Choice,State=delegate{return clock.Hours==n;},
-                Invoke=delegate{var next=clock;next.Hours=n;SetClock(slot,next);}});
+        var faces=new List<MenuEntry>();
+        foreach(ClockFace face in Enum.GetValues(typeof(ClockFace))){
+            var choice=face;
+            faces.Add(new MenuEntry{Title=choice.ToString(),Kind=MenuKind.Choice,State=delegate{return clock.Face==choice;},
+                Invoke=delegate{var next=clock;next.Face=choice;SetClock(slot,next);}});
         }
         var list=new List<MenuEntry>{
-            new MenuEntry{Title="Time format",Icon=Glyph.Clock,Widest="Follow Windows",Value=delegate{return names[clock.Hours];},Items=delegate{return hours;}},
+            new MenuEntry{Title="24-hour time",Icon=Glyph.Clock,Kind=MenuKind.Switch,
+                State=delegate{return clock.TwentyFour(System.Globalization.CultureInfo.CurrentCulture);},
+                Invoke=delegate{var next=clock;next.Hours=clock.TwentyFour(System.Globalization.CultureInfo.CurrentCulture)?1:2;SetClock(slot,next);}},
             new MenuEntry{Title="Show seconds",Icon=Glyph.Hourglass,Kind=MenuKind.Switch,State=delegate{return clock.Seconds;},
                 Invoke=delegate{var next=clock;next.Seconds=!next.Seconds;SetClock(slot,next);}},
-            new MenuEntry{Title="Clock face",Icon=Glyph.Find,Kind=MenuKind.Switch,State=delegate{return clock.Dial;},
-                Invoke=delegate{var next=clock;next.Dial=!next.Dial;SetClock(slot,next);}}
+            new MenuEntry{Title="Clock face",Icon=Glyph.Find,Widest="Numbers",Value=delegate{return clock.Face.ToString();},Items=delegate{return faces;}}
         };
         list.AddRange(WidgetCommands(slot));
         return list;

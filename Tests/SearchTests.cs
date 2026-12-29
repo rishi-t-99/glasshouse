@@ -43,6 +43,11 @@ static class SearchTests {
                 make(home+@"\New project\deep\plan.txt");Until(delegate{return find("plan").Count==1;},"new top folder");
                 make(home+@"\New project\deep\budget.txt");Until(delegate{return find("budget").Count==1;},"watch the new folder");
                 Directory.Delete(home+@"\New project",true);Until(delegate{return find("budget").Count==0 && find("plan").Count==0;},"deleted folder");
+                make(home+@"\Pictures\IMG_0042.jpg");make(home+@"\Videos\Goa trip.mp4");make(home+@"\Videos\Goa notes.txt");
+                Until(delegate{return find("goa").Count==2 && find("img").Count==1;},"photos and videos by name");
+                Require(find("photos")[0].Title=="IMG_0042.jpg" || find("photos").Exists(x=>x.Title=="IMG_0042.jpg"),"photos by type");
+                Require(find("goa video")[0].Title=="Goa trip.mp4" && find("goa video")[0].Media==MediaKind.Video,"name with type");
+                Require(find("videos").Exists(x=>x.Title=="Goa trip.mp4") && !find("videos").Exists(x=>x.Title=="Goa notes.txt"),"videos by type");
                 string second=find("dsdv pdf")[1].Target;
                 for(int i=0;i<4;i++)service.Opened(second);
                 Require(find("dsdv pdf")[0].Target==second,"learn what is opened");
@@ -50,6 +55,16 @@ static class SearchTests {
                 Require(find("dsdv pdf")[0].Target!=second && !File.Exists(Path.Combine(root,"search-opened.txt")),"forget");
             }
         }finally{try{Directory.Delete(root,true);}catch(IOException){}}
+        // A drive leaves out Windows and programs, but nothing you put there.
+        string disk=Path.Combine(Path.GetTempPath(),"Glasshouse-disk-"+Guid.NewGuid().ToString("N"));
+        try{
+            make(disk+@"\Windows\clip.mp4");make(disk+@"\Program Files\clip.mp4");make(disk+@"\Media\Windows\clip.mp4");
+            using(var index=new FileIndex(null,new string[0],new[]{disk})){
+                Until(delegate{return index.Ready;},"drive scan");
+                int found=0;foreach(var folder in index.Folders)foreach(var file in folder.Value)if(file.Name=="clip.mp4")found++;
+                Require(found==1,"drive contents");
+            }
+        }finally{Directory.Delete(disk,true);}
         // Only real Windows lists Store apps, so report this instead of failing.
         var listed=Shell32.Apps();
         using(var icon=listed.Count==0?null:Shell32.Icon(listed[0].Id,64))

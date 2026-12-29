@@ -52,8 +52,8 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 - A quiet "Nothing playing" state, with an optional setting to hide the widget when idle.
 
 ### Clock
-- Digital time and date, with an analog face you can turn off.
-- Follows the Windows 12 or 24-hour format, or choose one. Seconds are optional.
+- Digital time and date beside a choice of faces: Classic, Numbers, Roman, Dots, Rings or Minimal, or none.
+- 12 or 24-hour time, following Windows until you choose. Seconds are optional, with rolling digits like Countdown.
 - Wakes once a minute, or once a second when seconds are shown.
 
 ### Widget manager
@@ -68,7 +68,8 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 - Drag it anywhere on the screen. It remembers the spot.
 - Forgives small typing mistakes and learns what you open.
 - Works out sums such as `45*12`, and can show or hide widgets.
-- Uses its own list of file names instead of Windows Search. It covers your user folder and any folders you add.
+- Uses its own list of file names instead of Windows Search. It covers your user folder, the rest of your built-in drives apart from Windows and installed programs, and any folders you add.
+- Finds media by type too. Try `videos` or `goa photos`. Photos and videos show thumbnails.
 
 ### Shared engine
 - **Adaptive glass:** samples your wallpaper and switches between light and dark glass automatically, or set Auto, Light or Dark yourself.

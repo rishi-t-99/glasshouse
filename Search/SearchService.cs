@@ -14,6 +14,7 @@ enum ResultKind {App,File,Folder,Command,Answer}
 sealed class SearchResult {
     public string Title,Detail,Target;
     public ResultKind Kind;
+    public MediaKind Media;
     public Glyph Icon;
     public Action Run;
     internal double Score;
@@ -29,7 +30,7 @@ sealed class SearchService : IDisposable {
     readonly FileIndex files;
     readonly Dictionary<string,int> usage=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string,Bitmap> icons=new Dictionary<string,Bitmap>(StringComparer.OrdinalIgnoreCase);
-    readonly Queue<string> wanted=new Queue<string>();
+    readonly Queue<KeyValuePair<string,bool>> wanted=new Queue<KeyValuePair<string,bool>>();
     readonly AutoResetEvent wake=new AutoResetEvent(false);
     volatile List<InstalledApp> apps=new List<InstalledApp>();
     volatile bool disposed,refresh=true;
@@ -38,10 +39,10 @@ sealed class SearchService : IDisposable {
     public bool Indexing {get{return !files.Ready;}}
     public int FileCount {get{return files.Count;}}
 
-    public SearchService(string folder,string home,IEnumerable<string> extra,Func<List<SearchResult>> actions){
+    public SearchService(string folder,string home,IEnumerable<string> extra,Func<List<SearchResult>> actions,IEnumerable<string> drives=null){
         usageFile=Path.Combine(folder,"search-opened.txt");commands=actions;
         LoadUsage();
-        files=new FileIndex(home,extra);
+        files=new FileIndex(home,extra,drives);
         // Shell objects are created and used on one thread.
         var thread=new Thread(Work){IsBackground=true,Name="Glasshouse apps and icons"};
         thread.SetApartmentState(ApartmentState.STA);thread.Start();
@@ -55,10 +56,10 @@ sealed class SearchService : IDisposable {
     void Work(){
         while(!disposed){
             if(refresh){refresh=false;var next=Shell32.Apps();if(next.Count>0)apps=next;listed.Restart();}
-            string path=null;
-            lock(icons)if(wanted.Count>0)path=wanted.Dequeue();
+            string path=null;bool picture=false;
+            lock(icons)if(wanted.Count>0){var next=wanted.Dequeue();path=next.Key;picture=next.Value;}
             if(path==null){wake.WaitOne();continue;}
-            var image=Shell32.Icon(path,64);
+            var image=Shell32.Icon(path,64,picture && Local(path));
             lock(icons){
                 if(disposed){if(image!=null)image.Dispose();return;}
                 icons[path]=image;
@@ -66,8 +67,14 @@ sealed class SearchService : IDisposable {
             var ready=IconReady;if(ready!=null)ready();
         }
     }
+    // A file that is only in the cloud keeps its plain icon. Making a thumbnail
+    // would download it.
+    static bool Local(string path){
+        try{return ((int)File.GetAttributes(path)&(0x400000|0x40000|0x1000))==0;}
+        catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+    }
     // Null until loaded. Draw inside the callback, since the cache owns the image.
-    public bool WithIcon(string path,Action<Bitmap> draw){
+    public bool WithIcon(string path,bool picture,Action<Bitmap> draw){
         lock(icons){
             Bitmap image;
             if(!icons.TryGetValue(path,out image)){
@@ -75,7 +82,7 @@ sealed class SearchService : IDisposable {
                     foreach(var old in icons.Values)if(old!=null)old.Dispose();
                     icons.Clear();wanted.Clear();
                 }
-                icons[path]=null;wanted.Enqueue(path);wake.Set();return false;
+                icons[path]=null;wanted.Enqueue(new KeyValuePair<string,bool>(path,picture));wake.Set();return false;
             }
             if(image==null)return false;
             draw(image);return true;
@@ -102,7 +109,9 @@ sealed class SearchService : IDisposable {
         for(int pass=0;pass<2;pass++){
             bool fuzzy=pass==1;
             var needed=new ulong[words.Length];
-            for(int i=0;i<words.Length;i++)needed[i]=Matcher.Letters(words[i]);
+            var asked=Array.ConvertAll(words,Media.Named);
+            // A type word is met by the extension, so it cannot rule out a name.
+            for(int i=0;i<words.Length;i++)needed[i]=asked[i]==MediaKind.None?Matcher.Letters(words[i]):0;
             foreach(var app in apps){
                 int score=Matcher.Score(app.Name,null,words,fuzzy);
                 if(score==0)continue;
@@ -118,7 +127,7 @@ sealed class SearchService : IDisposable {
                 var merge=new object();
                 Parallel.ForEach(files.Folders,delegate{return new List<SearchResult>();},delegate(KeyValuePair<string,FileEntry[]> folder,ParallelLoopState loop,List<SearchResult> mine){
                     if(stale())loop.Stop();
-                    else Look(folder,words,needed,fuzzy,mine);
+                    else Look(folder,words,needed,asked,fuzzy,mine);
                     return mine;
                 },delegate(List<SearchResult> mine){lock(merge)foreach(var item in mine)Insert(best,item);});
                 if(stale())return null;
@@ -128,20 +137,20 @@ sealed class SearchService : IDisposable {
         }
         return stale()?null:best;
     }
-    void Look(KeyValuePair<string,FileEntry[]> folder,string[] words,ulong[] needed,bool fuzzy,List<SearchResult> best){
+    void Look(KeyValuePair<string,FileEntry[]> folder,string[] words,ulong[] needed,MediaKind[] asked,bool fuzzy,List<SearchResult> best){
         string parent=Path.GetFileName(folder.Key);
         // Words the folder's own name can satisfy must not rule out its files.
         ulong common=0,around=words.Length>1?Matcher.Letters(parent):0;
         if(!fuzzy)foreach(ulong word in needed)if((word&~around)!=0)common|=word;
         foreach(var item in folder.Value){
             if((common&~item.Letters)!=0)continue;
-            int score=Matcher.Score(item.Name,parent,words,fuzzy);
+            int score=Matcher.Score(item.Name,parent,words,fuzzy,asked,item.Kind);
             if(score==0)continue;
             double total=score+Recent(item.Written)+(item.Folder?4:0)-Math.Min(8,item.Name.Length/12.0);
             // Skip building a path that cannot make the list. 35 is the most past use can add.
             if(best.Count==Shown && total+35<best[Shown-1].Score)continue;
             Offer(best,new SearchResult{Title=item.Name,Detail=folder.Key,Target=folder.Key.TrimEnd('\\')+"\\"+item.Name,
-                Kind=item.Folder?ResultKind.Folder:ResultKind.File,Score=total,Written=item.Written});
+                Kind=item.Folder?ResultKind.Folder:ResultKind.File,Media=item.Kind,Score=total,Written=item.Written});
         }
     }
     static double Recent(long written){

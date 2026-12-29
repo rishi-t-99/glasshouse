@@ -39,6 +39,8 @@ abstract class CardWindow : Form,IDesktopWidget {
     public abstract Color Accent {get;}
     public abstract string Status {get;}
     protected virtual void Clicked(){}
+    // True while the content itself is animating and needs more frames.
+    protected virtual bool Moving {get{return false;}}
 
     protected override bool ShowWithoutActivation {get{return true;}}
     protected override CreateParams CreateParams {
@@ -115,7 +117,7 @@ abstract class CardWindow : Form,IDesktopWidget {
         if(melt.Active)melt.Paint(surface.Pixels,Card.Back,frost,monitor,origin,Card.Scale,GlassCard.Corner);
         surface.Show(Handle,origin);
         if(Location!=origin || Size!=surface.Pixels.Size)UpdateBounds();
-        if(fill.Active || melt.Active || Card.Adapting)frames.Request();
+        if(fill.Active || melt.Active || Card.Adapting || Moving && Desktop.Animations)frames.Request();
     }
     protected override void WndProc(ref Message m){
         if(leaving && m.Msg==0x84){m.Result=new IntPtr(-1);return;}

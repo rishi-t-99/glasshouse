@@ -160,7 +160,7 @@ sealed class SearchBar : GlassPanel {
             var item=results[i];float y=Bar+7+i*Row;
             if(i==selected)Fill(g,new RectangleF(8,y,W-16,Row),13,Color.FromArgb(Light?58:64,Emphasis));
             Picture(g,item,y);
-            string kind=item.Kind==ResultKind.App?"App":item.Kind==ResultKind.Folder?"Folder":item.Kind==ResultKind.Command?"Glasshouse":"";
+            string kind=item.Kind==ResultKind.App?"App":item.Kind==ResultKind.Folder?"Folder":item.Kind==ResultKind.Command?"Glasshouse":item.Kind==ResultKind.File && item.Media!=MediaKind.None && item.Media!=MediaKind.Document?item.Media.ToString():"";
             float right=kind.Length>0?100:24;
             bool two=item.Kind==ResultKind.File || item.Kind==ResultKind.Folder || item.Kind==ResultKind.Answer;
             Label(g,item.Title,new RectangleF(TextX,two?y+5:y,W-TextX-right,two?20:Row),item.Kind==ResultKind.Answer?16:14,Ink(),i==0);
@@ -177,9 +177,10 @@ sealed class SearchBar : GlassPanel {
     }
     static string Path(string value){return System.IO.Path.GetFileName(value);}
     void Picture(Graphics g,SearchResult item,float y){
-        bool drawn=item.Target!=null && item.Kind!=ResultKind.Answer && service.WithIcon(item.Target,delegate(Bitmap image){
+        bool drawn=item.Target!=null && item.Kind!=ResultKind.Answer && service.WithIcon(item.Target,item.Media==MediaKind.Image || item.Media==MediaKind.Video,delegate(Bitmap image){
             var mode=g.InterpolationMode;g.InterpolationMode=InterpolationMode.HighQualityBicubic;
-            g.DrawImage(image,new RectangleF(20,y+9,28,28));g.InterpolationMode=mode;
+            float most=Math.Max(image.Width,image.Height),w=30*image.Width/most,h=30*image.Height/most;
+            g.DrawImage(image,new RectangleF(34-w/2,y+23-h/2,w,h));g.InterpolationMode=mode;
         });
         if(drawn)return;
         var glyph=item.Icon!=Glyph.None?item.Icon:item.Kind==ResultKind.App?Glyph.Widgets:item.Kind==ResultKind.Folder?Glyph.Folder:Glyph.File;

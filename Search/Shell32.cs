@@ -72,12 +72,11 @@ static class Shell32 {
         }
         return list;
     }
-    // Icons only, never a thumbnail, so a cloud file is not downloaded to draw it.
-    public static Bitmap Icon(string path,int size){
+    public static Bitmap Icon(string path,int size,bool thumbnail=false){
         object item=null;IntPtr handle=IntPtr.Zero;
         try{
             item=Item(path);
-            if(((IShellItemImageFactory)item).GetImage(new Size(size,size),4,out handle)!=0)return null;
+            if(((IShellItemImageFactory)item).GetImage(new Size(size,size),thumbnail?0:4,out handle)!=0)return null;
             BitmapHeader header;
             if(GetObject(handle,Marshal.SizeOf(typeof(BitmapHeader)),out header)==0 || header.width<8)return null;
             if(header.depth!=32 || header.bits==IntPtr.Zero)return Image.FromHbitmap(handle);
@@ -85,10 +84,16 @@ static class Shell32 {
             var copy=new Bitmap(header.width,header.height,PixelFormat.Format32bppPArgb);
             var data=copy.LockBits(new Rectangle(Point.Empty,copy.Size),ImageLockMode.WriteOnly,copy.PixelFormat);
             try{
-                var row=new byte[header.width*4];
+                var row=new byte[header.width*4];bool clear=true;
                 for(int y=0;y<header.height;y++){
                     Marshal.Copy(IntPtr.Add(header.bits,(header.height-1-y)*header.stride),row,0,row.Length);
+                    for(int i=3;clear && i<row.Length;i+=4)clear=row[i]==0;
                     Marshal.Copy(row,0,IntPtr.Add(data.Scan0,y*data.Stride),row.Length);
+                }
+                // Some thumbnails leave the transparency channel empty. Treat those as solid.
+                if(clear)for(int y=0;y<header.height;y++){
+                    var line=IntPtr.Add(data.Scan0,y*data.Stride);
+                    for(int x=0;x<header.width;x++)Marshal.WriteByte(line,x*4+3,255);
                 }
             }finally{copy.UnlockBits(data);}
             return copy;
