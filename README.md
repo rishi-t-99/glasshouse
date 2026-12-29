@@ -55,8 +55,11 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 - Digital time and date beside a choice of faces: Classic, Numbers, Roman, Dots, Rings or Minimal, or none.
 - 12 or 24-hour time, following Windows until you choose. Seconds are optional, with rolling digits like Countdown.
 - Current temperature with a matching icon in the top right corner. Turn it off with **Show weather**.
-- The accent colour comes from your wallpaper, or choose your own. It is lightened or darkened as needed to stay readable on the glass.
 - Wakes once a minute, or once a second when seconds are shown. Weather is checked every 20 minutes.
+
+### Accent colour
+- One accent for the clock, menus, Settings, search and the widget manager. It comes from your wallpaper, or choose your own under **Settings → Appearance**. It is lightened or darkened as needed to stay readable on the glass.
+- Countdown events follow it unless you gave them another colour. Music keeps the colours of the album cover.
 
 ### Widget manager
 - Choose **Manage widgets...** from any right-click menu or the tray icon.

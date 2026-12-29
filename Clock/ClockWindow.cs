@@ -13,7 +13,7 @@ struct ClockOptions {
     public bool Seconds;
     public ClockFace Face;
     public bool Weather;
-    // Zero takes the accent from the wallpaper. Anything else is a chosen colour.
+    // Read once from an early version. The accent now belongs to the whole app.
     public int Accent;
     // 0 is automatic, 1 is Celsius and 2 is Fahrenheit.
     public int Units;
@@ -37,7 +37,6 @@ struct ClockOptions {
 }
 
 sealed class ClockWindow : CardWindow {
-    static readonly Color Tone=Color.FromArgb(160,203,255);
     readonly Timer tick=new Timer();
     readonly Func<DateTime> now;
     readonly WeatherFeed feed;
@@ -51,9 +50,6 @@ sealed class ClockWindow : CardWindow {
         feed=weather;askCity=city;
         if(feed!=null)feed.Attach(this,delegate{if(!Dragging)Render(false);});
     }
-    // Before any guard for contrast. This also tints the glass.
-    public override Color Accent {get{return options.Accent!=0?Color.FromArgb(options.Accent):WallpaperAccent??Tone;}}
-    public Color Automatic {get{return WallpaperAccent??Tone;}}
     public WeatherFeed Feed {get{return feed;}}
     Weather Sky {get{return feed==null || !options.Weather?null:feed.Latest;}}
     public override string Status {get{
@@ -64,7 +60,7 @@ sealed class ClockWindow : CardWindow {
     Color vivid,vividFrom;
     int vividAt=-1;
     Color Vivid(){
-        var wanted=Accent;
+        var wanted=Tone;
         if(vividAt==Card.Revision && vividFrom==wanted)return vivid;
         var behind=new List<Color>();
         foreach(var p in new[]{new PointF(238,32),new PointF(300,32),new PointF(190,92),new PointF(262,70),new PointF(262,120),new PointF(300,95)})

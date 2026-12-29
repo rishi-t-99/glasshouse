@@ -116,7 +116,6 @@ namespace Glasshouse.Music {
             content.Problem=problem;AccessibleDescription=problem;
             CheckEmpty();PaintFrame(false);
         }
-        public Color Accent {get{return content.Tint(Now);}}
         public void WallpaperChanged(){RefreshView(prefs);}
         public void Primary(){settings();}
         public void BeginPreview(){}
@@ -477,7 +476,7 @@ namespace Glasshouse.Music {
                 new MenuEntry{Title="Music",Checked=true,Invoke=hide}
             };
             var work=Screen.FromPoint(anchor).WorkingArea;
-            menu=new GlassMenu(items,fonts,frost,GlassMenu.Fit(items,fonts,work,dpi),prefs.Style,content.Tint(Now));
+            menu=new GlassMenu(items,fonts,frost,GlassMenu.Fit(items,fonts,work,dpi),prefs.Style);
             menu.PositionAt(anchor,work);
             menu.FormClosed+=delegate{menu=null;};menu.Show();
         }

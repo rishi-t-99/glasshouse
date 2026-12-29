@@ -11,11 +11,15 @@ sealed class Face:GlassCard {
         try{if(e!=null&&!String.IsNullOrEmpty(e.color))return ColorTranslator.FromHtml(e.color);}catch(ArgumentException){}
         return Color.FromArgb(161,199,255);
     }
+    // The first colour in the editor stands for the app accent. An event keeps
+    // any other colour it was given.
+    public static bool Follows(Color colour){return colour.ToArgb()==Palette.Presets[0].ToArgb();}
     public void Glass(Frost frost,Rectangle monitor,Point origin,Countdown item){
         Glass(frost,monitor,origin,item,GlassStyle.Default);
     }
     public void Glass(Frost frost,Rectangle monitor,Point origin,Countdown item,GlassStyle style,bool animate=false){
-        RenderGlass(frost,monitor,origin,Accent(item),style,animate);
+        var tint=Accent(item);
+        RenderGlass(frost,monitor,origin,frost!=null && Follows(tint)?frost.Tone(monitor):tint,style,animate);
     }
     readonly StringFormat format=WidgetKit.Line();
     internal float Reveal=-1;

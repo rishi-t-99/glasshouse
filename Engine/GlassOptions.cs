@@ -38,22 +38,22 @@ public static class GlassPreferences {
 public sealed class GlassOptions : GlassPanel {
     // Every page shares these lines: a heading, its control 28 below, and the
     // next block 24 after that. Rows with a hint are 54 tall, single rows 40.
-    internal const int W=460,H=494;
-    const int Edge=22,Inner=W-2*Edge,Head=112,Foot=432;
+    internal const int W=460,H=538;
+    const int Edge=22,Inner=W-2*Edge,Head=112,Foot=476;
     internal const int Appearance=0,Motion=1,Behaviour=2,Auto=3,Day=4,Night=5,Tint=6,
         Small=7,Medium=8,Large=9,Zoom=10,Match=11,Sixty=12,Thirty=13,Custom=14,
         Minus=15,Number=16,Plus=17,Reduce=18,Startup=19,Lock=20,Snap=21,Normal=22,Desk=23,TopLayer=24,
         Reset=25,Cancel=26,Apply=27,Exit=28,MusicTab=29,CountdownTab=30,Follow=31,Manual=32,ShowLabel=33,Always=34,Hover=35,Off=36,HideEmpty=37,Speed=49;
-    internal const int Cycle=38,Idle=39,Period=43,Return=46,Pin=47,Rotate=48;
+    internal const int Cycle=38,Idle=39,Period=43,Return=46,Pin=47,Rotate=48,Colour=52,OwnColour=60;
     static readonly int[] Tabs={Appearance,Motion,Behaviour,CountdownTab,MusicTab};
     static readonly string[] TabNames={"Appearance","Motion","Behaviour","Countdown","Music"};
     static readonly float[] TabWidths={100,70,90,90,66};
     // Arrow keys move within a group. Tab stops at each group once.
     static readonly int[][] Groups={Tabs,new[]{Auto,Day,Night},new[]{Small,Medium,Large},new[]{Match,Sixty,Thirty,Custom},
-        new[]{Normal,Desk,TopLayer},new[]{Follow,Manual},new[]{Always,Hover,Off},new[]{Idle,Idle+1,Idle+2,Idle+3},new[]{Period,Period+1,Period+2},new[]{Speed,Speed+1,Speed+2}};
+        new[]{Normal,Desk,TopLayer},new[]{Follow,Manual},new[]{Always,Hover,Off},new[]{Idle,Idle+1,Idle+2,Idle+3},new[]{Period,Period+1,Period+2},new[]{Speed,Speed+1,Speed+2},new[]{Colour,Colour+1,Colour+2,Colour+3,Colour+4,Colour+5,Colour+6,Colour+7,OwnColour}};
     readonly Timer pending=new Timer{Interval=32};
     readonly Action<Preferences> preview;
-    readonly RectangleF[] areas=new RectangleF[52];
+    readonly RectangleF[] areas=new RectangleF[61];
     readonly bool startupAvailable;
     Preferences value;
     int tab,hot=-1,pressed=-1,focused=Tint;
@@ -62,8 +62,8 @@ public sealed class GlassOptions : GlassPanel {
     long lastDigit;
     public GlassStyle Value {get{return value.Style;}}
     public Preferences Choices {get{return value;}}
-    public GlassOptions(Preferences initial,float dpi,Action<Preferences> apply,TypeKit fonts,Frost wallpaper,Color accent,bool available=true)
-        :base(fonts,wallpaper,dpi,initial.Style,accent,W,H,23){
+    public GlassOptions(Preferences initial,float dpi,Action<Preferences> apply,TypeKit fonts,Frost wallpaper,bool available=true)
+        :base(fonts,wallpaper,dpi,initial.Style,W,H,23){
         Text=Application.ProductName+" settings";preview=apply;value=initial;startupAvailable=available;
         pending.Tick+=delegate{pending.Stop();preview(value);};
         LayoutControls();
@@ -84,9 +84,10 @@ public sealed class GlassOptions : GlassPanel {
         for(int i=0;i<Tabs.Length;i++){areas[Tabs[i]]=new RectangleF(at,58,TabWidths[i],36);at+=TabWidths[i];}
         if(tab==Appearance){
             Group(Auto,3,Head+28);
-            areas[Tint]=new RectangleF(Edge,226,Inner,32);
-            Group(Small,3,332);
-            areas[Zoom]=new RectangleF(Edge,378,Inner,28);
+            for(int i=0;i<9;i++)areas[Colour+i]=new RectangleF(W-Edge-9*31+i*31,192,31,34);
+            areas[Tint]=new RectangleF(Edge,270,Inner,32);
+            Group(Small,3,376);
+            areas[Zoom]=new RectangleF(Edge,422,Inner,28);
         }else if(tab==Motion){
             areas[Match]=new RectangleF(Edge,Head+28,146,36);
             for(int i=0;i<3;i++)areas[Sixty+i]=new RectangleF(Edge+146+i*90,Head+28,90,36);
@@ -121,7 +122,8 @@ public sealed class GlassOptions : GlassPanel {
         for(int i=0;i<count;i++)areas[start+i]=new RectangleF(Edge+i*width,y,width,36);
     }
     void Commit(bool slider=false){
-        bool recolour=style.Light!=Value.Light || style.Auto!=Value.Auto;
+        bool recolour=style.Light!=Value.Light || style.Auto!=Value.Auto || Palette.Chosen!=value.Accent;
+        Palette.Chosen=value.Accent;
         bool glass=recolour || style.Level!=Value.Level;
         style=Value;
         if(!slider){pending.Stop();preview(value);}
@@ -148,9 +150,10 @@ public sealed class GlassOptions : GlassPanel {
         if(tab==Appearance){
             Line(g,"Theme",Head,Value.Auto?"Follows wallpaper":"");
             Segment(g,Auto,Value.Auto?Auto:Value.Light?Day:Night,"Auto","Light","Dark");
-            Line(g,"Tint and blur",200,String.Format("{0:0.#}%  ·  {1:0.#} px",Value.Tint*100,Value.Radius));
+            Colours(g);
+            Line(g,"Tint and blur",244,String.Format("{0:0.#}%  ·  {1:0.#} px",Value.Tint*100,Value.Radius));
             Track(g,Tint,Value.Level/100f,"Clear","Tinted");
-            Line(g,"Widget size",304,Value.Percent+"%");
+            Line(g,"Widget size",348,Value.Percent+"%");
             Segment(g,Small,Value.Percent==75?Small:Value.Percent==100?Medium:Value.Percent==150?Large:-1,"Small","Medium","Large");
             Track(g,Zoom,(Value.Percent-75)/75f,"75%","150%");
         }else if(tab==Motion){
@@ -198,6 +201,30 @@ public sealed class GlassOptions : GlassPanel {
         if(keyboard || focused==Number){
             var box=areas[focused];box.Inflate(2,2);Outline(g,box,14,Emphasis,1.5f);
         }
+    }
+    void Colours(Graphics g){
+        Label(g,"Accent colour",new RectangleF(Edge,190,130,20),13,Ink(250),true);
+        Label(g,Palette.Name(value.Accent),new RectangleF(Edge,209,130,18),12,Ink(200));
+        int chosen=ColourPart();
+        for(int i=0;i<9;i++){
+            var box=areas[Colour+i];float x=box.X+box.Width/2,y=box.Y+box.Height/2;
+            bool own=i==8,filled=!own || chosen==OwnColour;
+            var tone=i==0?Automatic:own?Tone:Palette.Presets[i-1];
+            if(chosen==Colour+i || hot==Colour+i)using(var ring=new Pen(Ink(chosen==Colour+i?246:120),1.65f))g.DrawEllipse(ring,x-13.5f,y-13.5f,27,27);
+            if(filled)using(var dot=new SolidBrush(tone))g.FillEllipse(dot,x-10,y-10,20,20);
+            using(var rim=new Pen(Ink(filled?60:150),1))g.DrawEllipse(rim,x-10,y-10,20,20);
+            // A stands for automatic, from the wallpaper.
+            if(i==0)Label(g,"A",new RectangleF(x-10,y-10,20,20),11,Palette.Over(tone),true,StringAlignment.Center);
+            if(own)Label(g,"+",new RectangleF(x-10,y-11,20,20),14,filled?Palette.Over(tone):Ink(),false,StringAlignment.Center);
+        }
+    }
+    int ColourPart(){
+        int i=Array.FindIndex(Palette.Presets,tone=>tone.ToArgb()==value.Accent);
+        return value.Accent==0?Colour:i<0?OwnColour:Colour+1+i;
+    }
+    void PickColour(){
+        using(var picker=new ColorDialog{FullOpen=true,Color=Tone})
+            if(picker.ShowDialog(this)==DialogResult.OK)value.Accent=picker.Color.ToArgb();
     }
     void Button(Graphics g,int i,string name){
         var box=areas[i];
@@ -306,6 +333,9 @@ public sealed class GlassOptions : GlassPanel {
         if(Array.IndexOf(Tabs,i)>=0){tab=i;focused=i;LayoutControls();PaintPanel();return;}
         if(i==Reset){value=Preferences.Default;typed="";}
         if(i>=Auto && i<=Night)value.Style=new GlassStyle(i==Day,Value.Level,Value.Percent,i==Auto);
+        if(i==Colour)value.Accent=0;
+        if(i>Colour && i<OwnColour)value.Accent=Palette.Presets[i-Colour-1].ToArgb();
+        if(i==OwnColour)PickColour();
         if(i>=Small && i<=Large)value.Style=new GlassStyle(Value.Light,Value.Level,i==Small?75:i==Large?150:100,Value.Auto);
         if(i>=Match && i<=Custom){value.RateMode=i-Match;if(i==Custom && !keyboard)focused=Number;}
         if(i==Minus||i==Plus)value.Custom=Math.Max(10,Math.Min(500,value.Custom+(i==Plus?1:-1)));
@@ -325,7 +355,7 @@ public sealed class GlassOptions : GlassPanel {
         int chosen=group==Tabs?tab:group[0]==Auto?(Value.Auto?Auto:Value.Light?Day:Night):
             group[0]==Small?(Value.Percent==75?Small:Value.Percent==150?Large:Medium):group[0]==Match?Match+value.RateMode:
             group[0]==Normal?(value.Top?TopLayer:value.Normal?Normal:Desk):group[0]==Follow?(value.Manual?Manual:Follow):
-            group[0]==Speed?Speed+value.Speed:group[0]==Always?Always+value.Marquee:group[0]==Idle?Idle+Array.IndexOf(Preferences.IdleChoices,value.IdleMinutes):
+            group[0]==Colour?ColourPart():group[0]==Speed?Speed+value.Speed:group[0]==Always?Always+value.Marquee:group[0]==Idle?Idle+Array.IndexOf(Preferences.IdleChoices,value.IdleMinutes):
             Period+Array.IndexOf(Preferences.SwitchChoices,value.SwitchSeconds);
         return chosen;
     }
@@ -390,7 +420,8 @@ public sealed class GlassOptions : GlassPanel {
                 if(group==null)return false;
                 int count=group.Length,at=Array.IndexOf(group,focused);
                 focused=group[key==Keys.Home?0:key==Keys.End?count-1:(at+dir+count)%count];
-                Execute(focused);
+                // Passing over the custom colour must not open its dialog.
+                if(focused!=OwnColour)Execute(focused);
             }
         }else return false;
         PaintPanel();return true;

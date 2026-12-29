@@ -640,7 +640,7 @@ namespace Glasshouse.Music {
                 Require(menu!=null && menu.Frosting==Desktop.Animations,"menu frost");
                 Pump(610);Require(menu!=null && !menu.Frosting,"menu settle");
                 menu.Close();
-                using(var panel=new GlassOptions(p,dpi,delegate{},fonts,frost,Color.Blue)){
+                using(var panel=new GlassOptions(p,dpi,delegate{},fonts,frost)){
                     panel.Show();Pump(250);
                     panel.SetForTest(GlassStyle.Default);
                     Require(panel.Frosting==Desktop.Animations,"popup frost");
@@ -794,7 +794,7 @@ sealed partial class Widget {
             }
             MakeMenu();
             VerifyMotion(commands[4].Title=="Auto cycle" && commands[4].Value()=="Every 30s" && commands[4].Items()[0].Checked,"cycle menu");
-            using(menu=new GlassMenu(commands,fonts,frost,1,glassStyle,Color.Blue)){
+            using(menu=new GlassMenu(commands,fonts,frost,1,glassStyle)){
                 RestartCycle();VerifyMotion(!cycleTimer.Enabled,"menu suspension");
             }
             menu=null;RestartCycle();

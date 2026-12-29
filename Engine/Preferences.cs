@@ -15,6 +15,8 @@ public struct Preferences {
     public int RateMode,Custom;
     // 0 slow, 1 normal, 2 fast. Only the glass opening and closing effects follow it.
     public int Speed;
+    // Zero follows the wallpaper. Anything else is an opaque colour.
+    public int Accent;
     public int Limit {get{return RateMode==0?0:RateMode==1?60:RateMode==2?30:Custom;}}
     public static Preferences Default {
         get{return new Preferences{Style=new GlassStyle(false,60,100,true),Snap=true,Custom=90,
@@ -30,7 +32,7 @@ public struct Preferences {
             var file=FileName(glass);
             if(!File.Exists(file))return p;
             var parts=File.ReadAllText(file).Trim().Split('|');
-            if((parts.Length!=9 && parts.Length!=12 && parts.Length!=13 && parts.Length!=19 && parts.Length!=20) || parts[0]!="v1")return p;
+            if((parts.Length!=9 && parts.Length!=12 && parts.Length!=13 && parts.Length!=19 && parts.Length!=20 && parts.Length!=21) || parts[0]!="v1")return p;
             int[] v=new int[8];
             for(int i=0;i<v.Length;i++)if(!int.TryParse(parts[i+1],NumberStyles.None,CultureInfo.InvariantCulture,out v[i]))return p;
             if(v[0]>2||v[1]>100||v[2]<75||v[2]>150||v[3]>3||v[4]<10||v[4]>500||v[5]>1||v[6]>1||v[7]>1)return p;
@@ -40,7 +42,10 @@ public struct Preferences {
                 p.Manual=parts[9]=="1";p.ShowLabel=parts[10]=="1";
                 p.Marquee=parts[11]=="2"?2:parts[11]=="1"?1:0;
             }
-            if(parts.Length==20)p.Speed=parts[19]=="0"?0:parts[19]=="2"?2:1;
+            if(parts.Length>=20)p.Speed=parts[19]=="0"?0:parts[19]=="2"?2:1;
+            int accent;
+            if(parts.Length==21 && int.TryParse(parts[20],NumberStyles.HexNumber,CultureInfo.InvariantCulture,out accent) && accent!=0)
+                p.Accent=accent|unchecked((int)0xff000000);
             if(parts.Length>=19){
                 int idle,period;
                 if(int.TryParse(parts[14],out idle) && Array.IndexOf(IdleChoices,idle)>=0)p.IdleMinutes=idle;
@@ -58,12 +63,13 @@ public struct Preferences {
         Directory.CreateDirectory(Path.GetDirectoryName(file));
         string data=String.Format(CultureInfo.InvariantCulture,"v1|{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}",
             Style.Auto?0:Style.Light?1:2,Style.Level,Style.Percent,RateMode,Custom,Reduced?1:0,Snap?1:0,Normal?1:0);
-        bool extra=AutoCycle || IdleMinutes!=3 || SwitchSeconds!=30 || ReturnFirst || PinUrgent || !RotateLabel || Speed!=1;
+        bool extra=AutoCycle || IdleMinutes!=3 || SwitchSeconds!=30 || ReturnFirst || PinUrgent || !RotateLabel || Speed!=1 || Accent!=0;
         if(Manual || ShowLabel || Marquee!=0 || HideEmpty || extra)data+=String.Format(CultureInfo.InvariantCulture,"|{0}|{1}|{2}",Manual?1:0,ShowLabel?1:0,Marquee);
         if(HideEmpty || extra)data+=HideEmpty?"|1":"|0";
         if(extra)data+=String.Format(CultureInfo.InvariantCulture,"|{0}|{1}|{2}|{3}|{4}|{5}",
             AutoCycle?1:0,IdleMinutes,SwitchSeconds,ReturnFirst?1:0,PinUrgent?1:0,RotateLabel?1:0);
-        if(Speed!=1)data+="|"+Speed.ToString(CultureInfo.InvariantCulture);
+        if(Speed!=1 || Accent!=0)data+="|"+Speed.ToString(CultureInfo.InvariantCulture);
+        if(Accent!=0)data+="|"+Accent.ToString("x8",CultureInfo.InvariantCulture);
         string temp=file+".new";
         File.WriteAllText(temp,data);
         if(File.Exists(file))File.Replace(temp,file,null);else File.Move(temp,file);

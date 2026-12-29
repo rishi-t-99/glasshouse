@@ -5,6 +5,16 @@ namespace Glasshouse.Rendering {
 
 // Picks an accent from a picture, and keeps any accent readable on the glass.
 public static class Palette {
+    // One accent for the whole app. Zero follows the wallpaper.
+    public static int Chosen;
+    public static readonly Color Neutral=Color.FromArgb(160,203,255);
+    public static readonly string[] Names={"Sky","Violet","Mint","Green","Amber","Coral","Pink"};
+    public static readonly Color[] Presets=Array.ConvertAll(
+        new[]{"#a0dfff","#a99aff","#6ddbc4","#bade87","#ffbf74","#ff928d","#f598d6"},ColorTranslator.FromHtml);
+    public static string Name(int accent){
+        int i=Array.FindIndex(Presets,tone=>tone.ToArgb()==accent);
+        return accent==0?"Wallpaper":i<0?"Custom":Names[i];
+    }
     struct Swatch {
         public int Count;
         public double Score,R,G,B;
@@ -40,6 +50,9 @@ public static class Palette {
         foreach(var s in bins)if(s.Score>best.Score && s.Count>=Math.Max(1,samples/100))best=s;
         if(best.Score>0)accent=best.Vibrant();
     }
+    // Black or white text for the top of a filled colour. One of them always
+    // reaches 4.5:1, which a softer dark does not on mid tones.
+    public static Color Over(Color fill){return Ratio(Color.Black,fill)>Ratio(Color.White,fill)?Color.Black:Color.White;}
     static double Luminance(Color c){return .2126*Linear(c.R)+.7152*Linear(c.G)+.0722*Linear(c.B);}
     static double Linear(int channel){
         double x=channel/255.0;

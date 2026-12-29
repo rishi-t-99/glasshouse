@@ -29,7 +29,6 @@ public abstract class GlassPanel : Form {
     readonly int logicalWidth;
     readonly float radius;
     protected readonly float ScaleFactor;
-    protected readonly Color Accent;
     protected GlassStyle style;
     Bitmap background,controls;
     Lens lens;
@@ -69,9 +68,25 @@ public abstract class GlassPanel : Form {
     protected int Px(float n){return (int)Math.Round(n*ScaleFactor);}
     protected PointF Local(Point point){return new PointF(point.X/ScaleFactor-GlassCard.P,point.Y/ScaleFactor-GlassCard.P);}
     protected Color Ink(int alpha=255){return Color.FromArgb(alpha,Light?Color.FromArgb(20,27,40):Color.White);}
-    protected Color Emphasis {get{return Light?Color.FromArgb(30,97,202):Color.FromArgb(160,203,255);}}
-    protected GlassPanel(TypeKit type,Frost map,float dpi,GlassStyle appearance,Color accent,int w,int h,float corner){
-        fonts=type;frost=map;ScaleFactor=dpi;style=appearance;Accent=accent;
+    // The app accent, adjusted to stay readable on this glass. Kept until the
+    // glass, theme or accent changes.
+    Rectangle monitor;
+    Color emphasis;
+    int emphasisFrom;
+    bool emphasisLight,stale=true;
+    protected Color Tone {get{return frost.Tone(monitor.IsEmpty?Screen.FromRectangle(Bounds).Bounds:monitor);}}
+    protected Color Automatic {get{return frost.Automatic(monitor.IsEmpty?Screen.FromRectangle(Bounds).Bounds:monitor);}}
+    protected internal Color Emphasis {get{
+        var tone=Tone;
+        if(!stale && emphasisFrom==tone.ToArgb() && emphasisLight==Light)return emphasis;
+        var behind=new Color[5];
+        for(int i=0;i<behind.Length;i++)behind[i]=background==null?(Light?Color.Silver:Color.FromArgb(50,55,70)):
+            background.GetPixel(Width*(i%2==0?1:3)/4,Px(GlassCard.P+logicalHeight*(i+.5f)/behind.Length));
+        emphasisFrom=tone.ToArgb();emphasisLight=Light;stale=false;
+        return emphasis=Palette.Readable(tone,Light,behind);
+    }}
+    protected GlassPanel(TypeKit type,Frost map,float dpi,GlassStyle appearance,int w,int h,float corner){
+        fonts=type;frost=map;ScaleFactor=dpi;style=appearance;
         logicalWidth=w;logicalHeight=h;radius=corner;
         FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;
         TopMost=true;AutoScaleMode=AutoScaleMode.None;StartPosition=FormStartPosition.Manual;
@@ -172,15 +187,16 @@ public abstract class GlassPanel : Form {
             newGlass=true;
         }
         if(newGlass){
-            var bounds=Screen.FromRectangle(Bounds).Bounds;
+            var bounds=monitor=Screen.FromRectangle(Bounds).Bounds;
             {
                 if(lens==null)lens=new Lens(background.Size,ScaleFactor,logicalWidth,logicalHeight,radius,true);
                 var tint=new GlassStyle(style.Light,Math.Max(72,style.Level),100,style.Auto);
-                lens.Paint(background,frost,bounds,Location,tint,Accent,showing && Desktop.Animations);
+                lens.Paint(background,frost,bounds,Location,tint,Tone,showing && Desktop.Animations);
                 if(surface!=null){
                     fill.Observe(surface.Pixels,style,lens.Light,showing && Desktop.Animations);
                     if(fill.Active)opening.Stop();
                 }
+                stale=true;
                 InkChanged();
                 if(lens.Changing)frames.Request();
             }

@@ -13,7 +13,6 @@ sealed partial class Editor:GlassPanel {
     readonly TextBox title=new TextBox(),note=new TextBox();
     readonly string[] types={"","early","mid","late","year","months","summer"};
     readonly string[] names={"Exact date and time","Early in a month","Middle of a month","Late in a month","Early in a year","In a few months","Next summer"};
-    readonly string[] palette={"#a0dfff","#a99aff","#6ddbc4","#bade87","#ffbf74","#ff928d","#f598d6"};
     readonly RectangleF[] areas=new RectangleF[24];
     readonly List<int> order=new List<int>();
     static readonly CultureInfo Culture=CultureInfo.InvariantCulture;
@@ -37,7 +36,7 @@ sealed partial class Editor:GlassPanel {
         int n;return Int32.TryParse(value,out n)&&n>=min&&n<=max?n:fallback;
     }
     public Editor(Countdown old,TypeKit fonts,Icon icon,float scale,GlassStyle appearance,Frost frost,Size work)
-        :base(fonts,frost,Math.Min(scale,Math.Min(work.Width/(W+20f),work.Height/(H+20f))),appearance,Face.Accent(old),W,H,23){
+        :base(fonts,frost,Math.Min(scale,Math.Min(work.Width/(W+20f),work.Height/(H+20f))),appearance,W,H,23){
         original=old;Icon=icon;Text=old==null?"New countdown":"Edit countdown";
         DoubleBuffered=true;
         var value=old??new Countdown{color="#a0dfff",target=Countdown.Epoch(DateTime.Now.AddDays(30))};
@@ -164,11 +163,14 @@ sealed partial class Editor:GlassPanel {
         Caption(g,"Glass accent",337);
         bool preset=false;
         for(int i=0;i<7;i++){
-            var r=areas[Swatch+i];var tone=ColorTranslator.FromHtml(palette[i]);
+            var r=areas[Swatch+i];var tone=Palette.Presets[i];
             bool chosen=tone.ToArgb()==colour.ToArgb();preset|=chosen;
+            // The first one follows the app accent.
+            if(i==0)tone=Tone;
             if(chosen||hot==Swatch+i)Outline(g,new RectangleF(r.X+1,r.Y+1,32,32),16,Ink(chosen?246:120),1.65f);
             using(var b=new SolidBrush(tone))g.FillEllipse(b,r.X+4,r.Y+4,26,26);
             using(var p=new Pen(Ink(48),1))g.DrawEllipse(p,r.X+4,r.Y+4,26,26);
+            if(i==0)Label(g,"A",new RectangleF(r.X+4,r.Y+4,26,26),12,Palette.Over(tone),true,StringAlignment.Center);
         }
         ButtonAt(g,Custom,"Custom");
         if(!preset)Outline(g,areas[Custom],12,colour,2.4f);

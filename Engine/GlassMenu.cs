@@ -83,10 +83,10 @@ public sealed class GlassMenu : GlassPanel,IMessageFilter {
         return Math.Min(scale,Math.Min(work.Width/(float)(MenuWidth(menu,type)+2*GlassCard.P),
             work.Height/(float)(MenuHeight(menu)+2*GlassCard.P)));
     }
-    public GlassMenu(List<MenuEntry> menu,TypeKit type,Frost map,float scale,GlassStyle appearance,Color accent)
-        :this(menu,type,map,scale,appearance,accent,null){}
-    GlassMenu(List<MenuEntry> menu,TypeKit type,Frost map,float scale,GlassStyle appearance,Color accent,GlassMenu parent)
-        :base(type,map,scale,appearance,accent,MenuWidth(menu,type),MenuHeight(menu),Corner){
+    public GlassMenu(List<MenuEntry> menu,TypeKit type,Frost map,float scale,GlassStyle appearance)
+        :this(menu,type,map,scale,appearance,null){}
+    GlassMenu(List<MenuEntry> menu,TypeKit type,Frost map,float scale,GlassStyle appearance,GlassMenu parent)
+        :base(type,map,scale,appearance,MenuWidth(menu,type),MenuHeight(menu),Corner){
         PanelWidth=MenuWidth(menu,type);indent=TextLeft(menu);
         items=menu;fonts=type;frost=map;owner=parent;
         // A TopMost form takes focus when shown. A submenu gets the style bit instead.
@@ -169,7 +169,7 @@ public sealed class GlassMenu : GlassPanel,IMessageFilter {
             CloseChild();
             var list=items[i].Items();
             var work=Screen.FromControl(this).WorkingArea;
-            var next=new GlassMenu(list,fonts,frost,Fit(list,fonts,work,ScaleFactor),style,Accent,this);
+            var next=new GlassMenu(list,fonts,frost,Fit(list,fonts,work,ScaleFactor),style,this);
             int y=Inset;
             for(int n=0;n<i;n++)y+=HeightOf(items[n]);
             int right=Left+Px(PanelWidth+3);
@@ -210,8 +210,6 @@ public sealed class GlassMenu : GlassPanel,IMessageFilter {
             }
             bool hot=(selected==i || childRow==i) && item.Enabled;
             if(hot){
-                // Follow the theme, as the settings and search do. An accent
-                // taken from album art could be hard to see on the glass.
                 Fill(g,new RectangleF(Inset,y,PanelWidth-2*Inset,Row),Corner-Inset,Color.FromArgb((Light?46:60)+(pressed==i?22:0),Emphasis));
             }
             Color text=Ink(item.Enabled?255:Contrast.MinimumInk);

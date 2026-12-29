@@ -69,9 +69,9 @@ sealed partial class Widget {
             VerifyMotion(lens.ExtraTint>.15f,"mixed contrast");
             lens.Paint(sample,f,area,dark,style,Color.Blue);
             VerifyMotion(!lens.Changing&&!lens.Light,"instant adaptation");
-            using(var settings=new GlassOptions(Preferences.Default,1,delegate{},fonts,f,Color.Blue))
+            using(var settings=new GlassOptions(Preferences.Default,1,delegate{},fonts,f))
             using(var editorProbe=new Editor(null,fonts,Icon,1,style,f,area.Size))
-            using(var popup=new GlassMenu(commands,fonts,f,1,style,Color.Blue)){
+            using(var popup=new GlassMenu(commands,fonts,f,1,style)){
                 settings.Location=dark;editorProbe.Location=light;popup.Location=dark;
                 foreach(GlassPanel panel in new GlassPanel[]{settings,editorProbe,popup})
                     using(var shot=panel.Snapshot())VerifyMotion(panel.IsBright==(panel==editorProbe),"panel samples own crop");

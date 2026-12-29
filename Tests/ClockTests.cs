@@ -44,8 +44,20 @@ static class ClockTests {
             Require(accent.HasValue && accent.Value.R>200 && accent.Value.B<100,"strongest colour");
         }
     }
+    static void Saved(){
+        string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"Glasshouse-accent-"+Guid.NewGuid().ToString("N"));
+        string glass=System.IO.Path.Combine(folder,"glass.txt");
+        try{
+            foreach(int accent in new[]{0,Palette.Presets[3].ToArgb(),Color.FromArgb(1,2,3).ToArgb()}){
+                var p=Preferences.Default;p.Accent=accent;p.Speed=accent==0?2:1;p.HideEmpty=true;p.Write(glass);
+                var back=Preferences.Read(glass);
+                Require(back.Accent==accent && back.Speed==p.Speed && back.HideEmpty,"accent and speed are saved");
+            }
+        }finally{System.IO.Directory.Delete(folder,true);}
+        Require(Palette.Name(0)=="Wallpaper" && Palette.Name(Palette.Presets[1].ToArgb())=="Violet" && Palette.Name(-1)=="Custom","accent names");
+    }
     public static void Run(){
-        Fonts();
+        Fonts();Saved();
         var at=new DateTime(2026,12,31,23,59,59,400);
         Require(ClockWindow.Wait(at,true)==608 && ClockWindow.Wait(at,false)==608,"next second and minute");
         Require(ClockWindow.Wait(new DateTime(2026,1,1,8,0,0),false)==60008,"idle for a whole minute");

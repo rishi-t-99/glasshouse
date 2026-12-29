@@ -36,9 +36,9 @@ abstract class CardWindow : Form,IDesktopWidget {
     }
     // Draw text and shapes in card coordinates. The glass is already there.
     protected abstract void DrawContent(Graphics g);
-    public abstract Color Accent {get;}
     public abstract string Status {get;}
-    protected Color? WallpaperAccent {get{return frost.Accent(Screen.FromRectangle(Card==null?new Rectangle(origin,new Size(1,1)):new Rectangle(origin,Card.Frame.Size)).Bounds);}}
+    // The app accent, before any adjustment for contrast.
+    protected Color Tone {get{return frost.Tone(Screen.FromRectangle(new Rectangle(origin,Card.Frame.Size)).Bounds);}}
     protected virtual void Clicked(){}
     // True while the content itself is animating and needs more frames.
     protected virtual bool Moving {get{return false;}}
@@ -106,7 +106,7 @@ abstract class CardWindow : Form,IDesktopWidget {
         var monitor=Screen.FromRectangle(new Rectangle(origin,Card.Frame.Size)).Bounds;
         bool animate=Desktop.Animations && drag==null;
         if(glass){
-            Card.RenderGlass(frost,monitor,origin,Accent,Prefs.Style,animate);
+            Card.RenderGlass(frost,monitor,origin,frost.Tone(monitor),Prefs.Style,animate);
             fill.Observe(surface.Pixels,Prefs.Style,Card.Light,animate);
         }
         using(var g=Graphics.FromImage(Card.Content)){g.Clear(Color.Transparent);Card.Setup(g);DrawContent(g);}
@@ -175,7 +175,7 @@ abstract class CardWindow : Form,IDesktopWidget {
         if(Gone)return;
         if(menu!=null)menu.Close();
         var items=commands();var work=Screen.FromPoint(anchor).WorkingArea;
-        var popup=new GlassMenu(items,Fonts,frost,GlassMenu.Fit(items,Fonts,work,dpi),Prefs.Style,Accent);
+        var popup=new GlassMenu(items,Fonts,frost,GlassMenu.Fit(items,Fonts,work,dpi),Prefs.Style);
         menu=popup;
         popup.FormClosed+=delegate{if(menu==popup)menu=null;};
         popup.PositionAt(anchor,work);popup.Show();

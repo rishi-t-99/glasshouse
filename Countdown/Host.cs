@@ -11,7 +11,6 @@ sealed partial class Shell {
     }
 }
 sealed partial class Widget : IDesktopWidget {
-    public Color Accent {get{return Face.Accent(state.Current());}}
     public string Status {
         get{
             int n=state.items.Count;
@@ -44,13 +43,13 @@ sealed partial class Widget : IDesktopWidget {
     }
     public void RefreshView(Preferences next){
         if(closing)return;
-        bool layer=next.Normal!=prefs.Normal || next.Top!=prefs.Top;
+        bool layer=next.Normal!=prefs.Normal || next.Top!=prefs.Top,tone=next.Accent!=prefs.Accent;
         bool motion=next.Reduced!=prefs.Reduced,scroll=next.Marquee!=prefs.Marquee;
         prefs=next;
         if(motion)MotionPreference(Desktop.Animations);
         if(layer)Desktop.Layer(Handle,prefs.Top,prefs.Normal);
         ChangeGlass(prefs.Style);
-        if(layer)Rebuild();
+        if(layer || tone)Rebuild();
         if(scroll){titleAt=Clock;Redraw(false);}
         RestartCycle();
     }

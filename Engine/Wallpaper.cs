@@ -286,6 +286,7 @@ public sealed class Frost : IDisposable {
     // The strongest colour in this monitor's wallpaper, or null when it is grey.
     // Muted pictures get a second, more sensitive look.
     internal Color? Accent(Rectangle monitor){
+        if(monitor.Width<4 || monitor.Height<4)return null;
         var entry=Display(monitor);
         if(!entry.Read){
             Color? soft;entry.Read=true;
@@ -294,6 +295,9 @@ public sealed class Frost : IDisposable {
         }
         return entry.Accent;
     }
+    public Color Automatic(Rectangle monitor){return Accent(monitor)??Palette.Neutral;}
+    // The app accent on this monitor, before any adjustment for contrast.
+    public Color Tone(Rectangle monitor){return Palette.Chosen!=0?Color.FromArgb(Palette.Chosen):Automatic(monitor);}
     // The unblurred wallpaper behind an area, at a quarter of its size and with
     // room around it for refraction. X and y give the first pixel's place
     // relative to the area. Null when this monitor has not been read yet.

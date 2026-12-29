@@ -334,7 +334,7 @@ sealed partial class Widget:Form {
         float scale=monitorScale;
         if(screen.Bounds!=Screen.FromControl(this).Bounds)scale=GlassPanel.ScaleAt(anchor,scale);
         scale=GlassMenu.Fit(commands,fonts,screen.WorkingArea,scale);
-        var popup=new GlassMenu(new List<MenuEntry>(commands),fonts,frost,scale,glassStyle,Face.Accent(state.Current()));
+        var popup=new GlassMenu(new List<MenuEntry>(commands),fonts,frost,scale,glassStyle);
         menu=popup;
         popup.FormClosed+=delegate{if(menu==popup){menu=null;RestartCycle();}};
         popup.PositionAt(anchor,screen.WorkingArea);

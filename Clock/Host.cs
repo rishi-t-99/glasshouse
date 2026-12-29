@@ -11,13 +11,15 @@ sealed partial class Shell {
     // Null means the location Windows reports.
     Place city;
     string CityFile {get{return Path.Combine(store.Folder,"weather-city.txt");}}
-    // The same colours as the countdown editor.
-    static readonly string[] toneNames={"Sky","Violet","Mint","Green","Amber","Coral","Pink"},
-        tones={"#a0dfff","#a99aff","#6ddbc4","#bade87","#ffbf74","#ff928d","#f598d6"};
     WidgetSlot ClockSlot(){
         try{if(!testing && File.Exists(ClockFile))clock=ClockOptions.Parse(File.ReadAllText(ClockFile));
             if(!testing && File.Exists(CityFile))city=Place.Parse(File.ReadAllText(CityFile));}
         catch(IOException){}catch(UnauthorizedAccessException){}
+        if(clock.Accent!=0){
+            // Chosen when the accent was only for the clock.
+            if(prefs.Accent==0){prefs.Accent=Palette.Chosen=clock.Accent;SavePreferences();}
+            clock.Accent=0;SetClock(null,clock);
+        }
         var slot=new WidgetSlot{Key="clock",Title="Clock",Description="Shows the time and date",Icon=Glyph.Clock};
         slot.Create=delegate{
             return new ClockWindow(fonts,Frost,delegate{return ClockMenu(slot);},
@@ -27,7 +29,7 @@ sealed partial class Shell {
     }
     void SetClock(WidgetSlot slot,ClockOptions next){
         clock=next;
-        var window=slot.Window as ClockWindow;
+        var window=slot==null?null:slot.Window as ClockWindow;
         if(window!=null)window.Options=clock;
         if(testing)return;
         try{File.WriteAllText(ClockFile,clock.ToString());}
@@ -47,7 +49,7 @@ sealed partial class Shell {
         if(cityBox!=null){cityBox.Activate();return;}
         var bounds=slot.Window==null?new Rectangle(Cursor.Position,Size.Empty):slot.Window.Bounds;
         var work=Screen.FromRectangle(bounds).WorkingArea;
-        using(cityBox=new CityBox(fonts,Frost,GlassPanel.ScaleAt(new Point(work.Left+1,work.Top+1),1),prefs.Style,slot.Window==null?DefaultAccent:slot.Window.Accent,Weather.Fetch)){
+        using(cityBox=new CityBox(fonts,Frost,GlassPanel.ScaleAt(new Point(work.Left+1,work.Top+1),1),prefs.Style,Weather.Fetch)){
             cityBox.Center(work);
             bool keep=cityBox.ShowDialog()==DialogResult.OK;
             var place=cityBox.Result;cityBox=null;
@@ -56,28 +58,6 @@ sealed partial class Shell {
                 if(!clock.Weather){var next=clock;next.Weather=true;SetClock(slot,next);}
             }
         }
-    }
-    void PickTone(WidgetSlot slot){
-        using(var picker=new ColorDialog{FullOpen=true,Color=clock.Accent!=0?Color.FromArgb(clock.Accent):slot.Window==null?DefaultAccent:slot.Window.Accent})
-            if(picker.ShowDialog()==DialogResult.OK && !closing){var next=clock;next.Accent=picker.Color.ToArgb();SetClock(slot,next);}
-    }
-    List<MenuEntry> ToneMenu(WidgetSlot slot){
-        var list=new List<MenuEntry>{new MenuEntry{Title="From wallpaper",Kind=MenuKind.Choice,State=delegate{return clock.Accent==0;},
-            Swatch=delegate{var window=slot.Window as ClockWindow;return window==null?DefaultAccent:window.Automatic;},
-            Invoke=delegate{var next=clock;next.Accent=0;SetClock(slot,next);}},new MenuEntry()};
-        for(int i=0;i<tones.Length;i++){
-            var tone=ColorTranslator.FromHtml(tones[i]);
-            list.Add(new MenuEntry{Title=toneNames[i],Kind=MenuKind.Choice,State=delegate{return clock.Accent==tone.ToArgb();},
-                Swatch=delegate{return tone;},Invoke=delegate{var next=clock;next.Accent=tone.ToArgb();SetClock(slot,next);}});
-        }
-        list.Add(new MenuEntry());
-        list.Add(new MenuEntry{Title="Custom...",Checked=ToneName()=="Custom",Invoke=delegate{PickTone(slot);}});
-        return list;
-    }
-    string ToneName(){
-        if(clock.Accent==0)return "Wallpaper";
-        for(int i=0;i<tones.Length;i++)if(ColorTranslator.FromHtml(tones[i]).ToArgb()==clock.Accent)return toneNames[i];
-        return "Custom";
     }
     List<MenuEntry> PlaceMenu(WidgetSlot slot){
         var window=slot.Window as ClockWindow;var feed=window==null?null:window.Feed;var now=feed==null?null:feed.Latest;
@@ -111,7 +91,7 @@ sealed partial class Shell {
             new MenuEntry{Title="Show seconds",Icon=Glyph.Hourglass,Kind=MenuKind.Switch,State=delegate{return clock.Seconds;},
                 Invoke=delegate{var next=clock;next.Seconds=!next.Seconds;SetClock(slot,next);}},
             new MenuEntry{Title="Clock face",Icon=Glyph.Find,Widest="Numbers",Value=delegate{return clock.Face.ToString();},Items=delegate{return faces;}},
-            new MenuEntry{Title="Accent colour",Icon=Glyph.Drop,Widest="Wallpaper",Value=ToneName,Items=delegate{return ToneMenu(slot);}},
+            new MenuEntry{Title="Accent colour",Icon=Glyph.Drop,Widest="Wallpaper",Value=delegate{return Palette.Name(prefs.Accent);},Items=ToneMenu},
             new MenuEntry(),
             new MenuEntry{Title="Show weather",Icon=Glyph.Cloud,Kind=MenuKind.Switch,State=delegate{return clock.Weather;},
                 Invoke=delegate{var next=clock;next.Weather=!next.Weather;SetClock(slot,next);}},

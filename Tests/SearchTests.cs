@@ -99,7 +99,7 @@ static class SearchFieldTests {
             string root=Path.Combine(Path.GetTempPath(),"Glasshouse-field-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
             using(var service=new SearchService(root,root,new string[0],delegate{return null;}))
             foreach(bool bright in new[]{false,true})
-            using(var bar=new SearchBar(service,fonts,map,1,new Glasshouse.Rendering.GlassStyle(bright,60),System.Drawing.Color.Blue,delegate{},delegate{})){
+            using(var bar=new SearchBar(service,fonts,map,1,new Glasshouse.Rendering.GlassStyle(bright,60),delegate{},delegate{})){
                 bar.Type("hello  ");
                 using(var shot=bar.Snapshot()){
                     if(Ink(shot,69,112)<90 || Ink(shot,150,400)>40)throw new Exception("Search: typed text is not visible, contrast "+Ink(shot,69,112)+" and "+Ink(shot,150,400));

@@ -129,7 +129,7 @@ sealed partial class Editor {
             Hairline(g,40,452,372);
             pickers[Today]=new RectangleF(293,457,80,30);
             if(hot==Today)Fill(g,pickers[Today],9,Ink(22));
-            Label(g,"Today",pickers[Today],13,Light?Color.FromArgb(18,66,150):Emphasis,true,StringAlignment.Center);
+            Label(g,"Today",pickers[Today],13,Palette.Readable(Tone,Light,FieldColour),true,StringAlignment.Center);
             Label(g,browsing.ToString("ddd, d MMM yyyy",Culture),new RectangleF(42,457,192,30),12,Ink(200));
         }
         if(popup==Month || mode!=0){

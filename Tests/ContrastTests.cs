@@ -90,8 +90,8 @@ static class ContrastTests {
                     if(level==0){
                         var p=Preferences.Default;p.Style=style;
                         var list=new System.Collections.Generic.List<MenuEntry>{new MenuEntry{Title="Settings..."},new MenuEntry{Title="Start with Windows",Enabled=false}};
-                        using(var menu=new GlassMenu(list,fonts,map,1,style,Color.White))
-                        using(var opts=new GlassOptions(p,1,delegate{},fonts,map,Color.White))
+                        using(var menu=new GlassMenu(list,fonts,map,1,style))
+                        using(var opts=new GlassOptions(p,1,delegate{},fonts,map))
                         using(var edit=new Editor(item,fonts,null,1,style,map,monitor.Size)){
                             foreach(var panel in new GlassPanel[]{menu,opts,edit}){
                                 panel.Location=new Point(monitor.Left+(monitor.Width-panel.Width)/2,monitor.Top+(monitor.Height-panel.Height)/2);

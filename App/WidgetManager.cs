@@ -22,8 +22,8 @@ sealed class WidgetManager : GlassPanel {
     string shown;
 
     static int HeightFor(int count){return Top0+count*(CardHeight+Gap)+174;}
-    public WidgetManager(Shell host,List<WidgetSlot> list,TypeKit fonts,Frost map,float dpi,GlassStyle style,Color accent)
-        :base(fonts,map,dpi,style,accent,W,HeightFor(list.Count),23){
+    public WidgetManager(Shell host,List<WidgetSlot> list,TypeKit fonts,Frost map,float dpi,GlassStyle style)
+        :base(fonts,map,dpi,style,W,HeightFor(list.Count),23){
         shell=host;slots=list;
         Text=Application.ProductName+" widgets";AccessibleRole=AccessibleRole.Dialog;
         startup=shell.Startup(out startupAvailable);

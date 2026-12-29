@@ -101,7 +101,7 @@ static class Verify {
             System.IO.File.Delete(Preferences.FileName(file));System.IO.Directory.Delete(root);
         }
         using(var map=new Frost())
-        using(var panel=new GlassOptions(Preferences.Default,1,delegate{},fonts,map,Color.Blue)){
+        using(var panel=new GlassOptions(Preferences.Default,1,delegate{},fonts,map)){
             map.SetTestScreen(System.Windows.Forms.Screen.PrimaryScreen.Bounds,new Bitmap(64,64));
             Action<System.Windows.Forms.Keys> press=delegate(System.Windows.Forms.Keys key){panel.HandleKey(key);};
             panel.Go(GlassOptions.CountdownTab);press(System.Windows.Forms.Keys.Tab);press(System.Windows.Forms.Keys.Space);

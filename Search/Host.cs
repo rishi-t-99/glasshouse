@@ -112,7 +112,7 @@ sealed partial class Shell {
         var work=Screen.FromPoint(kept?new Point(searchPlace.Value.X+40,searchPlace.Value.Y+40):Cursor.Position).WorkingArea;
         float dpi=GlassPanel.ScaleAt(new Point(work.Left+1,work.Top+1),1);
         search.RefreshApps();
-        bar=new SearchBar(search,fonts,Frost,SearchBar.Fit(work,dpi),prefs.Style,DefaultAccent,OpenResult,delegate(Point p){searchPlace=p;SaveSearch();});
+        bar=new SearchBar(search,fonts,Frost,SearchBar.Fit(work,dpi),prefs.Style,OpenResult,delegate(Point p){searchPlace=p;SaveSearch();});
         var opened=bar;
         bar.FormClosed+=delegate{if(bar==opened)bar=null;};
         bar.Place(work,kept?searchPlace:null);bar.Show();

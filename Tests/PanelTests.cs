@@ -11,7 +11,7 @@ sealed partial class Widget {
         if(!testing)return;
         var savedPrefs=prefs;
         int before=frost.Captures;
-        using(var test=new GlassOptions(prefs,face.Scale,PreviewPreferences,fonts,frost,Face.Accent(state.Current()))){
+        using(var test=new GlassOptions(prefs,face.Scale,PreviewPreferences,fonts,frost)){
             test.ShowNear(Bounds,Screen.FromControl(this).WorkingArea);
             test.Show();
             AwaitChange(delegate{return !test.Opening;},"settings opening animation");
@@ -97,7 +97,7 @@ sealed partial class Widget {
         bool called=false;
         commands[0].Invoke=delegate{called=true;};
         commands[10].Enabled=false;
-        using(var popup=new GlassMenu(commands,fonts,frost,face.Scale,glassStyle,Face.Accent(state.Current()))){
+        using(var popup=new GlassMenu(commands,fonts,frost,face.Scale,glassStyle)){
             foreach(var x in new[]{work.Left,work.Right-1})foreach(var y in new[]{work.Top,work.Bottom-1}){
                 popup.PositionAt(new Point(x,y),work);
                 VerifyMotion(work.Contains(popup.Bounds),"popup edge placement");

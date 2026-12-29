@@ -18,8 +18,8 @@ sealed class CityBox : GlassPanel {
     protected override bool NativeInputs {get{return true;}}
     Color FieldColour {get{return Light?Color.FromArgb(239,241,245):Color.FromArgb(33,38,48);}}
     protected override void InkChanged(){field.BackColor=FieldColour;field.ForeColor=Ink();}
-    public CityBox(TypeKit fonts,Frost frost,float scale,GlassStyle style,Color accent,Func<string,string> source)
-        :base(fonts,frost,scale,style,accent,W,H,23){
+    public CityBox(TypeKit fonts,Frost frost,float scale,GlassStyle style,Func<string,string> source)
+        :base(fonts,frost,scale,style,W,H,23){
         fetch=source;Text="Weather city";DoubleBuffered=true;
         field.BorderStyle=BorderStyle.None;field.MaxLength=80;field.AccessibleName="City";
         field.Font=fonts.Get(14*ScaleFactor,0);

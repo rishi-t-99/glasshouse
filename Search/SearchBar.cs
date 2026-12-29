@@ -31,8 +31,8 @@ sealed class SearchBar : GlassPanel {
     internal string Query {get{return text;}}
     internal int Selected {get{return selected;}}
 
-    public SearchBar(SearchService source,TypeKit type,Frost map,float dpi,GlassStyle style,Color accent,Action<SearchResult,bool> launch,Action<Point> placed)
-        :base(type,map,dpi,style,accent,W,Bar,24){
+    public SearchBar(SearchService source,TypeKit type,Frost map,float dpi,GlassStyle style,Action<SearchResult,bool> launch,Action<Point> placed)
+        :base(type,map,dpi,style,W,Bar,24){
         service=source;fonts=type;open=launch;moved=placed;
         Text=Application.ProductName+" search";AccessibleRole=AccessibleRole.Dialog;AccessibleName="Search apps and files";
         service.IconReady+=IconReady;

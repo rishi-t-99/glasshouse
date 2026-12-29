@@ -69,7 +69,7 @@ sealed partial class Editor {
                 DialogResult=DialogResult.OK;
             return;
         }
-        if(id>=Swatch && id<Custom)colour=ColorTranslator.FromHtml(palette[id-Swatch]);
+        if(id>=Swatch && id<Custom)colour=Palette.Presets[id-Swatch];
         if(id==Custom){
             using(var picker=new ColorDialog{FullOpen=true,Color=colour})
                 if(picker.ShowDialog(this)==DialogResult.OK)colour=picker.Color;

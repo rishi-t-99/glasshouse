@@ -9,7 +9,6 @@ using System.Windows.Forms;
 // What the application needs from a widget. A widget never refers to another one.
 interface IDesktopWidget : IDisposable {
     Rectangle Bounds {get;}
-    Color Accent {get;}
     void Open(Point position,Preferences preferences,bool animate);
     // Play the closing effect. False means there is none, so dispose it now.
     bool Depart();
@@ -49,7 +48,6 @@ delegate void PreferenceEdit(ref Preferences preferences);
 // that returns its slot (see Music/Host.cs) and add it to the list below.
 sealed partial class Shell : ApplicationContext {
     const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
-    static readonly Color DefaultAccent=Color.FromArgb(160,223,255);
     readonly Settings state;
     readonly Store store;
     readonly TypeKit fonts;
@@ -74,7 +72,7 @@ sealed partial class Shell : ApplicationContext {
         state=settings;store=storage;fonts=type;testing=test;
         glassFile=Path.Combine(test?Environment.CurrentDirectory:store.Folder,"glass.txt");
         prefs=Preferences.Read(glassFile,state.@lock,state.top);
-        Desktop.Reduced=prefs.Reduced;Desktop.Limit=prefs.Limit;GlassMorph.Speed=prefs.Speed;
+        Desktop.Reduced=prefs.Reduced;Desktop.Limit=prefs.Limit;GlassMorph.Speed=prefs.Speed;Palette.Chosen=prefs.Accent;
         window=new HiddenWindow(this,test?"Glasshouse checks":"Glasshouse");
         Wallpaper=new WallpaperWatcher(window,Frost,WallpaperChanged);
         slots.Add(CountdownSlot());
@@ -161,7 +159,7 @@ sealed partial class Shell : ApplicationContext {
         if(closing || slot.Window==null)return;
         Lower();
         raised=slot.Window;raised.Raise(true);
-        beacon=new Beacon(raised.Bounds,raised.Accent);
+        beacon=new Beacon(raised.Bounds,Frost.Tone(Screen.FromRectangle(raised.Bounds).Bounds));
         beacon.Show();
         lowering.Start();
     }
@@ -225,7 +223,7 @@ sealed partial class Shell : ApplicationContext {
     // Preferences
     public void Preview(Preferences next){
         prefs=next;
-        Desktop.Limit=prefs.Limit;Desktop.Reduced=prefs.Reduced;GlassMorph.Speed=prefs.Speed;
+        Desktop.Limit=prefs.Limit;Desktop.Reduced=prefs.Reduced;GlassMorph.Speed=prefs.Speed;Palette.Chosen=prefs.Accent;
         state.@lock=prefs.Locked;state.top=prefs.Top;
         Refresh();
     }
@@ -237,6 +235,7 @@ sealed partial class Shell : ApplicationContext {
     // Change one preference, show the result and keep it.
     void Change(PreferenceEdit edit){
         edit(ref prefs);
+        Palette.Chosen=prefs.Accent;
         Refresh();SavePreferences();
     }
     // Events, plus the lock and topmost choices stored with them.
@@ -287,7 +286,7 @@ sealed partial class Shell : ApplicationContext {
         var work=Screen.FromRectangle(bounds).WorkingArea;
         float dpi=Math.Min(GlassPanel.ScaleAt(new Point(work.Left+1,work.Top+1),1),Math.Min(work.Width/(float)(GlassOptions.W+2*GlassCard.P),work.Height/(float)(GlassOptions.H+2*GlassCard.P)));
         foreach(var slot in slots)if(slot.Window!=null)slot.Window.BeginPreview();
-        using(options=new GlassOptions(initial,dpi,Preview,fonts,Frost,from==null?DefaultAccent:from.Accent,available)){
+        using(options=new GlassOptions(initial,dpi,Preview,fonts,Frost,available)){
             options.ShowNear(bounds,work);
             bool keep=options.ShowDialog()==DialogResult.OK;
             if(closing){options=null;return;}
@@ -311,7 +310,7 @@ sealed partial class Shell : ApplicationContext {
         var from=First();
         var work=(from==null?Screen.FromPoint(Cursor.Position):Screen.FromRectangle(from.Bounds)).WorkingArea;
         float dpi=GlassPanel.ScaleAt(new Point(work.Left+1,work.Top+1),1);
-        manager=new WidgetManager(this,slots,fonts,Frost,WidgetManager.Fit(slots.Count,work,dpi),prefs.Style,from==null?DefaultAccent:from.Accent);
+        manager=new WidgetManager(this,slots,fonts,Frost,WidgetManager.Fit(slots.Count,work,dpi),prefs.Style);
         manager.FormClosed+=delegate{manager=null;};
         manager.Center(work);
         manager.Show();manager.Activate();
@@ -329,6 +328,22 @@ sealed partial class Shell : ApplicationContext {
     }
     public MenuEntry ScrollSwitch(){
         return Switch("Scroll long text",delegate{return prefs.Marquee!=2;},delegate(ref Preferences p){p.Marquee=p.Marquee==2?0:2;});
+    }
+    // The same choices as Settings, Appearance.
+    List<MenuEntry> ToneMenu(){
+        var list=new List<MenuEntry>{Choice("From wallpaper",delegate{return prefs.Accent==0;},delegate(ref Preferences p){p.Accent=0;}),new MenuEntry()};
+        list[0].Swatch=delegate{return Frost.Automatic(Screen.FromPoint(Cursor.Position).Bounds);};
+        for(int i=0;i<Palette.Presets.Length;i++){
+            var tone=Palette.Presets[i];
+            var entry=Choice(Palette.Names[i],delegate{return prefs.Accent==tone.ToArgb();},delegate(ref Preferences p){p.Accent=tone.ToArgb();});
+            entry.Swatch=delegate{return tone;};list.Add(entry);
+        }
+        list.Add(new MenuEntry());
+        list.Add(new MenuEntry{Title="Custom...",Checked=Palette.Name(prefs.Accent)=="Custom",Invoke=delegate{
+            using(var picker=new ColorDialog{FullOpen=true,Color=Frost.Tone(Screen.FromPoint(Cursor.Position).Bounds)})
+                if(picker.ShowDialog()==DialogResult.OK && !closing){int tone=picker.Color.ToArgb();Change(delegate(ref Preferences p){p.Accent=tone;});}
+        }});
+        return list;
     }
     static MenuEntry LayerChoice(string title,Func<bool> state,Action action){
         return new MenuEntry{Title=title,Kind=MenuKind.Choice,State=state,Invoke=action};
@@ -386,9 +401,7 @@ sealed partial class Shell : ApplicationContext {
         var anchor=Cursor.Position;
         var work=Screen.FromPoint(anchor).WorkingArea;
         var items=TrayCommands();
-        var widget=First();
-        var popup=new GlassMenu(items,fonts,Frost,GlassMenu.Fit(items,fonts,work,GlassPanel.ScaleAt(anchor,1)),prefs.Style,
-            widget==null?DefaultAccent:widget.Accent);
+        var popup=new GlassMenu(items,fonts,Frost,GlassMenu.Fit(items,fonts,work,GlassPanel.ScaleAt(anchor,1)),prefs.Style);
         menu=popup;
         popup.FormClosed+=delegate{if(menu==popup)menu=null;};
         popup.PositionAt(anchor,work);
