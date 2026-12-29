@@ -97,6 +97,7 @@ Start with [the engine guide](../Engine/README.md) and [the note card](../Exampl
 - Engine contains the glass, type, display scheduling, surfaces, menus, snapping, preferences and page motion.
 - App contains the shared tray icon, widget manager, menus, preferences, startup setting, error log and the list of widgets. To add a widget, implement IDesktopWidget, return a WidgetSlot with a title, description and icon as in Music/Host.cs, and add it to the list in App/Shell.cs. It then appears in the manager and tray menu.
 - Search contains the matcher, file index, app list and icons, and the bar. It is not a widget, so it is not in the widget list.
+- Clock contains the clock. It derives from CardWindow in App, which supplies glass, dragging, snapping, layers, the menu and effects. Start there for a new widget.
 - Countdown contains the event model, storage, editor, countdown layout, digit animation and window logic.
 - Tests contains the existing app diagnostics. The isolated runner in Examples excludes the app entry point.
 

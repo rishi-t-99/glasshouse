@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 $folder=(New-Item -ItemType Directory -Path $OutputFolder -Force).FullName
 $compiler="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $root=Split-Path -Parent $PSScriptRoot
-$src=foreach($dir in 'Engine','App','Countdown','Music','Search','Tests'){
+$src=foreach($dir in 'Engine','App','Countdown','Music','Search','Clock','Tests'){
     (Get-ChildItem -LiteralPath "$root\$dir" -File -Filter '*.cs' | Where-Object Name -ne 'Program.cs').FullName
 }
 $mediaRefs = & "$root\Music\References.ps1"

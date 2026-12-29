@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference='Stop'
 $compiler="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $fonts=Join-Path $PSScriptRoot 'Engine\Fonts'
-$folders='Engine','App','Countdown','Music','Search'
+$folders='Engine','App','Countdown','Music','Search','Clock'
 $extra=@()
 if($Checks){$folders+='Tests';$extra+='/define:CHECKS'}
 $src=foreach($folder in $folders){

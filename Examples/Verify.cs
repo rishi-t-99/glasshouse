@@ -170,7 +170,7 @@ static class Verify {
             using(var fonts=new TypeKit())MusicChecks.MusicStyle(fonts);
             return;
         }
-        Profiles();
+        Profiles();ClockTests.Run();
         Desktop.SetProcessDpiAwarenessContext(new IntPtr(-4));
         System.Windows.Forms.Application.EnableVisualStyles();
         System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);

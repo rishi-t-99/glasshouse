@@ -6,7 +6,7 @@
 
 **Lightweight, offline, adaptive glass desktop widgets for Windows 11.**
 
-Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur and contrast to match. It currently includes a countdown and a music widget, both built on one shared glass engine and shipped as a single small executable.
+Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur and contrast to match. It currently includes countdown, music and clock widgets and a search bar, all built on one shared glass engine and shipped as a single small executable.
 
 <p>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2011%20x64-0078D6?style=flat-square&logo=windows11&logoColor=white" />
@@ -30,7 +30,7 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 
 ## Status
 
-> **Early version.** Glasshouse is in active development, though updates may be slow while I'm busy with exams. Planned: a clock widget and local music playback.
+> **Early version.** Glasshouse is in active development, though updates may be slow while I'm busy with exams. Planned: local music playback.
 >
 ---
 
@@ -50,6 +50,11 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 - Long titles scroll automatically.
 - Optional record label lookup, off by default (see [Privacy](#privacy)). The footer can alternate between the album and the label.
 - A quiet "Nothing playing" state, with an optional setting to hide the widget when idle.
+
+### Clock
+- Digital time and date, with an analog face you can turn off.
+- Follows the Windows 12 or 24-hour format, or choose one. Seconds are optional.
+- Wakes once a minute, or once a second when seconds are shown.
 
 ### Widget manager
 - Choose **Manage widgets...** from any right-click menu or the tray icon.

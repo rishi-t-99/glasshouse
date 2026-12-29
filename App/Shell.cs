@@ -79,6 +79,7 @@ sealed partial class Shell : ApplicationContext {
         Wallpaper=new WallpaperWatcher(window,Frost,WallpaperChanged);
         slots.Add(CountdownSlot());
         slots.Add(MusicSlot());
+        slots.Add(ClockSlot());
         lowering.Tick+=delegate{Lower();};
         tray=new NotifyIcon{Text="Glasshouse",Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Visible=!test};
         tray.MouseClick+=delegate(object sender,MouseEventArgs e){
@@ -182,8 +183,16 @@ sealed partial class Shell : ApplicationContext {
         float scale=GlassPanel.ScaleAt(new Point(work.Left+1,work.Top+1),1)*prefs.Style.Zoom;
         int width=(int)Math.Round((WidgetKit.Width+2*GlassCard.P)*scale),height=(int)Math.Round((WidgetKit.Height+2*GlassCard.P)*scale);
         if(other==null)return new Point(work.Right-width-20,work.Top+24+height);
+        // Go below the open widgets, then above, then beside the first one.
         var near=other.Bounds;
-        return new Point(near.Left,near.Bottom+height<=work.Bottom?near.Bottom:near.Top-height);
+        foreach(var spot in new[]{0,1,2,-1,-2}){
+            var at=new Rectangle(near.Left,near.Top+spot*near.Height,width,height);
+            if(at.Top<work.Top-20 || at.Bottom>work.Bottom+20)continue;
+            // Shadow margins may overlap, so compare slightly smaller areas.
+            var core=Rectangle.Inflate(at,-width/12,-height/12);
+            if(!slots.Exists(slot=>slot.Window!=null && slot.Window!=self && slot.Window.Bounds.IntersectsWith(core)))return at.Location;
+        }
+        return new Point(Math.Max(work.Left,near.Left-width),near.Top);
     }
 
     // Each slot is stored as on|x|y. The position is optional.
