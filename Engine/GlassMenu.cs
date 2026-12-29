@@ -24,6 +24,8 @@ public sealed class MenuEntry {
     public Func<string> Value;
     // The longest text Value can return. It reserves room before the menu opens.
     public string Widest;
+    // A colour dot at the right of the row.
+    public Func<Color> Swatch;
     bool check;
     public bool Checked {get{return State!=null?State():check;} set{check=value;}}
     public bool Separator {get{return Title==null;}}
@@ -71,7 +73,7 @@ public sealed class GlassMenu : GlassPanel,IMessageFilter {
             foreach(var item in menu)if(!item.Separator){
                 float w=Measure(g,type,item.Title,TitleSize)+4;
                 if(item.Value!=null)w+=22+Math.Max(Measure(g,type,item.Value(),ValueSize),Measure(g,type,item.Widest,ValueSize));
-                w+=item.Items!=null?20:item.Kind==MenuKind.Switch?58:0;
+                w+=item.Swatch!=null?28:0;w+=item.Items!=null?20:item.Kind==MenuKind.Switch?58:0;
                 width=Math.Max(width,w);
             }
         }
@@ -228,6 +230,11 @@ public sealed class GlassMenu : GlassPanel,IMessageFilter {
             }else if(item.Kind==MenuKind.Switch){
                 Pill(g,new RectangleF(right-35,y+6,35,20),item.Checked,item.Enabled);
                 right-=46;
+            }
+            if(item.Swatch!=null){
+                using(var dot=new SolidBrush(item.Swatch()))g.FillEllipse(dot,right-15,y+8.5f,15,15);
+                using(var rim=new Pen(Ink(70),1))g.DrawEllipse(rim,right-15,y+8.5f,15,15);
+                right-=23;
             }
             float split=right;
             if(item.Value!=null){

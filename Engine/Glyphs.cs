@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 
 namespace Glasshouse.Rendering {
 
-public enum Glyph {None,Plus,Edit,Clock,Repeat,Music,Text,Layers,Hide,Widgets,Gear,Power,Source,Sliders,Reset,Hourglass,Find,Start,Search,File,Folder,Sum}
+public enum Glyph {None,Plus,Edit,Clock,Repeat,Music,Text,Layers,Hide,Widgets,Gear,Power,Source,Sliders,Reset,Hourglass,Find,Start,Search,File,Folder,Sum,Cloud,Pin,Drop}
 
 // Line icons on a 24 unit grid, drawn as strokes so they stay sharp at any scale.
 public static class Glyphs {
@@ -75,6 +75,13 @@ public static class Glyphs {
             case Glyph.Search:Ring(g,p,10.5f,10.5f,7);Line(g,p,15.7f,15.7f,21,21);break;
             case Glyph.File:Loop(g,p,5,3,14,3,19,8,19,21,5,21);Line(g,p,14,3,14,8,19,8);break;
             case Glyph.Folder:Loop(g,p,3,5.5f,9.5f,5.5f,11.5f,8,21,8,21,19,3,19);break;
+            case Glyph.Cloud:
+                using(var path=new GraphicsPath()){path.AddArc(2,5,14,14,90,253.4f);path.AddArc(13,10,9,9,270,180);path.CloseFigure();g.DrawPath(p,path);}break;
+            case Glyph.Pin:
+                using(var path=new GraphicsPath()){path.AddArc(4.5f,2.5f,15,15,145,250);path.AddLine(18.1f,14.3f,12,21.5f);path.CloseFigure();g.DrawPath(p,path);}
+                Ring(g,p,12,10,2.6f);break;
+            case Glyph.Drop:
+                using(var path=new GraphicsPath()){path.AddArc(5,8,14,14,-30,240);path.AddLine(5.9f,11.5f,12,2.5f);path.CloseFigure();g.DrawPath(p,path);}break;
             case Glyph.Sum:Line(g,p,5,9,19,9);Line(g,p,5,15,19,15);break;
             case Glyph.Start:Box(g,p,3,4,18,13,2.5f);Line(g,p,8,21,16,21);Line(g,p,12,17,12,21);break;
         }

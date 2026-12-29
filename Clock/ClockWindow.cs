@@ -12,14 +12,27 @@ struct ClockOptions {
     public int Hours;
     public bool Seconds;
     public ClockFace Face;
-    public static ClockOptions Default {get{return new ClockOptions{Face=ClockFace.Classic};}}
-    public override string ToString(){return "v1|"+Hours+"|"+(Seconds?1:0)+"|"+(int)Face;}
+    public bool Weather;
+    // Zero takes the accent from the wallpaper. Anything else is a chosen colour.
+    public int Accent;
+    // 0 is automatic, 1 is Celsius and 2 is Fahrenheit.
+    public int Units;
+    public static ClockOptions Default {get{return new ClockOptions{Face=ClockFace.Classic,Weather=true};}}
+    public override string ToString(){return "v2|"+Hours+"|"+(Seconds?1:0)+"|"+(int)Face+"|"+(Weather?1:0)+"|"+Accent.ToString("x8")+"|"+Units;}
     public static ClockOptions Parse(string text){
-        var fields=text.Trim().Split('|');int hours,face;
-        if(fields.Length!=4 || fields[0]!="v1" || !Int32.TryParse(fields[1],out hours) || hours<0 || hours>2 ||
+        var fields=text.Trim().Split('|');int hours,face,accent=0,units=0;
+        // Version 1 ends after the face.
+        bool old=fields.Length==4 && fields[0]=="v1";
+        if(!old && (fields.Length!=7 || fields[0]!="v2" || !Int32.TryParse(fields[5],NumberStyles.HexNumber,CultureInfo.InvariantCulture,out accent) ||
+            !Int32.TryParse(fields[6],out units) || units<0 || units>2) || !Int32.TryParse(fields[1],out hours) || hours<0 || hours>2 ||
            !Int32.TryParse(fields[3],out face) || !Enum.IsDefined(typeof(ClockFace),face))return Default;
-        return new ClockOptions{Hours=hours,Seconds=fields[2]=="1",Face=(ClockFace)face};
+        return new ClockOptions{Hours=hours,Seconds=fields[2]=="1",Face=(ClockFace)face,Weather=old || fields[4]=="1",Units=units,Accent=accent==0?0:accent|unchecked((int)0xff000000)};
     }
+    // Many PCs elsewhere use US formats, so the time zone has to agree as well.
+    public bool Celsius {get{
+        double zone=TimeZoneInfo.Local.BaseUtcOffset.TotalHours;
+        return Units==0?RegionInfo.CurrentRegion.IsMetric || zone<-10 || zone>-5:Units==1;
+    }}
     public bool TwentyFour(CultureInfo culture){return Hours==0?culture.DateTimeFormat.ShortTimePattern.IndexOf('H')>=0:Hours==2;}
 }
 
@@ -27,15 +40,45 @@ sealed class ClockWindow : CardWindow {
     static readonly Color Tone=Color.FromArgb(160,203,255);
     readonly Timer tick=new Timer();
     readonly Func<DateTime> now;
+    readonly WeatherFeed feed;
+    readonly Action askCity;
+    readonly Font figures=new Font("Consolas",19,FontStyle.Bold,GraphicsUnit.Pixel);
     ClockOptions options;
-    public ClockWindow(TypeKit type,Frost map,Func<List<MenuEntry>> menu,Action<Point> moved,Action close,ClockOptions chosen,Func<DateTime> source=null)
+    public ClockWindow(TypeKit type,Frost map,Func<List<MenuEntry>> menu,Action<Point> moved,Action close,ClockOptions chosen,Func<DateTime> source=null,WeatherFeed weather=null,Action city=null)
         :base("Glasshouse Clock",type,map,menu,moved,close){
         options=chosen;now=source??(()=>DateTime.Now);
         tick.Tick+=delegate{Beat();};
+        feed=weather;askCity=city;
+        if(feed!=null)feed.Attach(this,delegate{if(!Dragging)Render(false);});
     }
-    public override Color Accent {get{return Tone;}}
-    public override string Status {get{return now().ToString("dddd, d MMMM",CultureInfo.CurrentCulture);}}
-    public ClockOptions Options {set{options=value;digits="";Beat(false);}}
+    // Before any guard for contrast. This also tints the glass.
+    public override Color Accent {get{return options.Accent!=0?Color.FromArgb(options.Accent):WallpaperAccent??Tone;}}
+    public Color Automatic {get{return WallpaperAccent??Tone;}}
+    public WeatherFeed Feed {get{return feed;}}
+    Weather Sky {get{return feed==null || !options.Weather?null:feed.Latest;}}
+    public override string Status {get{
+        var sky=Sky;
+        return now().ToString("dddd, d MMMM",CultureInfo.CurrentCulture)+(sky==null?"":"  \u00b7  "+sky.Degrees(options.Celsius)+" "+sky.Words);
+    }}
+    // The accent as drawn: readable against the glass that is there now.
+    Color vivid,vividFrom;
+    int vividAt=-1;
+    Color Vivid(){
+        var wanted=Accent;
+        if(vividAt==Card.Revision && vividFrom==wanted)return vivid;
+        var behind=new List<Color>();
+        foreach(var p in new[]{new PointF(238,32),new PointF(300,32),new PointF(190,92),new PointF(262,70),new PointF(262,120),new PointF(300,95)})
+            behind.Add(Card.Back.GetPixel(Card.Px(GlassCard.P+p.X),Card.Px(GlassCard.P+p.Y)));
+        vividAt=Card.Revision;vividFrom=wanted;
+        return vivid=Palette.Readable(wanted,Card.Light,behind.ToArray());
+    }
+    protected override void OnShown(EventArgs e){base.OnShown(e);if(feed!=null)feed.On=options.Weather;}
+    bool AsksCity {get{return feed!=null && options.Weather && feed.Lost;}}
+    protected override void Clicked(){
+        var p=PointToClient(Cursor.Position);
+        if(AsksCity && askCity!=null && p.X>Card.Px(GlassCard.P+220) && p.Y<Card.Px(GlassCard.P+48))askCity();
+    }
+    public ClockOptions Options {set{options=value;digits="";if(feed!=null)feed.On=options.Weather;Render(true);Beat(false);}}
     // Digits that change roll upwards, with the same curve as the countdown.
     // The hands travel along with them.
     DateTime shown,before;
@@ -71,6 +114,7 @@ sealed class ClockWindow : CardWindow {
         // The clock was set, or the computer woke up.
         if(!Gone && (m.Msg==0x1e || m.Msg==0x218 && (m.WParam.ToInt64()==18 || m.WParam.ToInt64()==7))){
             TimeZoneInfo.ClearCachedData();CultureInfo.CurrentCulture.ClearCachedData();
+            if(m.Msg==0x218 && feed!=null)feed.Woke();
             if(IsHandleCreated)BeginInvoke((Action)Beat);
         }
         base.WndProc(ref m);
@@ -82,8 +126,10 @@ sealed class ClockWindow : CardWindow {
         bool face=options.Face!=ClockFace.None,full=options.TwentyFour(culture);
         const float left=GlassCard.Padding;
         float room=face?174:290;
-        using(var line=WidgetKit.Line())using(var strong=new SolidBrush(Card.Ink(WidgetKit.Primary)))using(var soft=new SolidBrush(Card.Ink(WidgetKit.Secondary))){
-            g.DrawString(at.ToString("dddd",culture),Fonts.Get(WidgetKit.Title,WidgetKit.Strong),strong,new RectangleF(left-1,18,room,28),line);
+        var accent=Vivid();
+        float edgeOfDay=options.Weather?DrawWeather(g,accent):WidgetKit.Width-GlassCard.Padding;
+        using(var line=WidgetKit.Line())using(var strong=new SolidBrush(Card.Ink(WidgetKit.Primary)))using(var soft=new SolidBrush(Card.Ink(WidgetKit.Secondary)))using(var tone=new SolidBrush(accent)){
+            g.DrawString(at.ToString("dddd",culture),Fonts.Get(WidgetKit.Title,WidgetKit.Strong),strong,new RectangleF(left-1,18,Math.Min(face && !options.Weather?room:290,edgeOfDay-left-8),28),line);
             g.DrawString(at.ToString("d MMMM yyyy",culture),Fonts.Get(WidgetKit.Caption,WidgetKit.Regular),soft,new RectangleF(left,WidgetKit.Footer-10,room,20),line);
             string half=full?null:at.ToString("tt",culture),time=digits.Split(' ')[0];
             var small=Fonts.Get(face?12:16,1);
@@ -98,7 +144,7 @@ sealed class ClockWindow : CardWindow {
             // Small text shares the baseline of the large digits.
             float foot=middle+size*.363f;
             if(options.Seconds){
-                Digits(g,digits.Split(' ')[1],oldDigits.IndexOf(' ')<0?"":oldDigits.Split(' ')[1],Fonts.Get(secondSize,1),soft,x,foot-secondSize*.363f,turn);
+                Digits(g,digits.Split(' ')[1],oldDigits.IndexOf(' ')<0?"":oldDigits.Split(' ')[1],Fonts.Get(secondSize,1),tone,x,foot-secondSize*.363f,turn);
                 foot-=secondSize*.73f+(face?6:8);
             }
             if(half!=null)g.DrawString(half,small,soft,new RectangleF(x,foot-small.Size*.363f-10,60,20),line);
@@ -108,7 +154,26 @@ sealed class ClockWindow : CardWindow {
             var from=before.Date.AddSeconds(Math.Floor(before.TimeOfDay.TotalSeconds));
             var to=shown.Date.AddSeconds(Math.Floor(shown.TimeOfDay.TotalSeconds));
             if(!options.Seconds){from=from.AddSeconds(-from.Second);to=to.AddSeconds(-to.Second);}
-            Dial(g,to.TimeOfDay.TotalSeconds-(to-from).TotalSeconds*(1-turn),WidgetKit.Width-GlassCard.Padding-52,WidgetKit.Height/2f,52);
+            Dial(g,to.TimeOfDay.TotalSeconds-(to-from).TotalSeconds*(1-turn),WidgetKit.Width-GlassCard.Padding-(options.Weather?45:52),options.Weather?96:WidgetKit.Height/2f,options.Weather?45:52,accent);
+        }
+    }
+    // The top right corner. Returns where it starts, so a long day name stops short.
+    float DrawWeather(Graphics g,Color accent){
+        const float right=WidgetKit.Width-GlassCard.Padding,middle=32;
+        var sky=Sky;
+        using(var line=WidgetKit.Line())using(var ink=new SolidBrush(Card.Ink(WidgetKit.Primary)))using(var soft=new SolidBrush(Card.Ink(WidgetKit.Secondary))){
+            line.Alignment=StringAlignment.Far;line.Trimming=StringTrimming.None;
+            if(sky==null && AsksCity){
+                g.DrawString("Set city",Fonts.Get(WidgetKit.Caption,WidgetKit.Strong),soft,new RectangleF(right-120,middle-14,120,28),line);
+                return right-Measure(g,"Set city",Fonts.Get(WidgetKit.Caption,WidgetKit.Strong));
+            }
+            string text=sky==null?"--\u00b0":sky.Degrees(options.Celsius);
+            // The degree sign carries empty space on its right.
+            g.DrawString(text,figures,sky==null?soft:ink,new RectangleF(right-117,middle-14,120,28),line);
+            float start=right+3-Measure(g,text,figures);
+            if(sky==null)return start;
+            WeatherIcon.Draw(g,sky.Sky,sky.Day,start-31,middle-12.5f,25,Card.Ink(235),accent);
+            return start-31;
         }
     }
     // Digits share one width, so the time never shifts sideways as it changes.
@@ -147,8 +212,7 @@ sealed class ClockWindow : CardWindow {
         return String.IsNullOrEmpty(text)?0:g.MeasureString(text,font,Int32.MaxValue,StringFormat.GenericTypographic).Width;
     }
     static readonly string[] roman={"XII","I","II","III","IV","V","VI","VII","VIII","IX","X","XI"};
-    void Dial(Graphics g,double seconds,float x,float y,float r){
-        var accent=Card.Light?Color.FromArgb(30,97,202):Tone;
+    void Dial(Graphics g,double seconds,float x,float y,float r,Color accent){
         double minute=seconds/60,hour=minute/60;
         if(options.Face==ClockFace.Rings){
             Ring(g,x,y,r-4,7,hour%12/12,Card.Ink(235));
@@ -192,5 +256,5 @@ sealed class ClockWindow : CardWindow {
         double a=(degrees-90)*Math.PI/180;float c=(float)Math.Cos(a),s=(float)Math.Sin(a);
         using(var pen=new Pen(color,width){StartCap=LineCap.Round,EndCap=LineCap.Round})g.DrawLine(pen,x+c*from,y+s*from,x+c*to,y+s*to);
     }
-    protected override void Dispose(bool disposing){if(disposing)tick.Dispose();base.Dispose(disposing);}
+    protected override void Dispose(bool disposing){if(disposing){tick.Dispose();if(feed!=null)feed.Dispose();figures.Dispose();}base.Dispose(disposing);}
 }

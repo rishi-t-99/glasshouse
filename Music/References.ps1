@@ -6,7 +6,7 @@ foreach($asset in Get-ChildItem -LiteralPath "$PSScriptRoot\Icons" -File){
 # Resolve Windows 11's own WinRT metadata and .NET Framework projections.
 # These references are needed only when building the app and its tests.
 $metadata = Join-Path $env:windir 'System32\WinMetadata'
-foreach ($name in 'Foundation','Media','Storage') {
+foreach ($name in 'Foundation','Media','Storage','Devices') {
     $file = Join-Path $metadata "Windows.$name.winmd"
     if (!(Test-Path -LiteralPath $file)) { throw "Missing $file. Use x64 PowerShell on Windows 11." }
     "/reference:$file"

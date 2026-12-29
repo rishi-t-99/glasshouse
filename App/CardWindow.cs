@@ -38,6 +38,7 @@ abstract class CardWindow : Form,IDesktopWidget {
     protected abstract void DrawContent(Graphics g);
     public abstract Color Accent {get;}
     public abstract string Status {get;}
+    protected Color? WallpaperAccent {get{return frost.Accent(Screen.FromRectangle(Card==null?new Rectangle(origin,new Size(1,1)):new Rectangle(origin,Card.Frame.Size)).Bounds);}}
     protected virtual void Clicked(){}
     // True while the content itself is animating and needs more frames.
     protected virtual bool Moving {get{return false;}}

@@ -37,7 +37,8 @@ public sealed class Frost : IDisposable {
         public Bitmap Sheet;
         public float Dpi;
         public Blur Main, Panel;
-        public bool Loaded;
+        public bool Loaded,Read;
+        public Color? Accent;
     }
     sealed class Blur {
         public byte[] Pixels;
@@ -281,6 +282,17 @@ public sealed class Frost : IDisposable {
             }
         }
         return map.Renderer;
+    }
+    // The strongest colour in this monitor's wallpaper, or null when it is grey.
+    // Muted pictures get a second, more sensitive look.
+    internal Color? Accent(Rectangle monitor){
+        var entry=Display(monitor);
+        if(!entry.Read){
+            Color? soft;entry.Read=true;
+            Palette.Read(entry.Sheet,42,out soft,out entry.Accent);
+            if(entry.Accent==null)Palette.Read(entry.Sheet,14,out soft,out entry.Accent);
+        }
+        return entry.Accent;
     }
     // The unblurred wallpaper behind an area, at a quarter of its size and with
     // room around it for refraction. X and y give the first pixel's place

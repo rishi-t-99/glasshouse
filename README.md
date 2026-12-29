@@ -4,7 +4,7 @@
 
 # Glasshouse
 
-**Lightweight, offline, adaptive glass desktop widgets for Windows 11.**
+**Lightweight, adaptive glass desktop widgets for Windows 11.**
 
 Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur and contrast to match. It currently includes countdown, music and clock widgets and a search bar, all built on one shared glass engine and shipped as a single small executable.
 
@@ -54,7 +54,9 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 ### Clock
 - Digital time and date beside a choice of faces: Classic, Numbers, Roman, Dots, Rings or Minimal, or none.
 - 12 or 24-hour time, following Windows until you choose. Seconds are optional, with rolling digits like Countdown.
-- Wakes once a minute, or once a second when seconds are shown.
+- Current temperature with a matching icon in the top right corner. Turn it off with **Show weather**.
+- The accent colour comes from your wallpaper, or choose your own. It is lightened or darkened as needed to stay readable on the glass.
+- Wakes once a minute, or once a second when seconds are shown. Weather is checked every 20 minutes.
 
 ### Widget manager
 - Choose **Manage widgets...** from any right-click menu or the tray icon.
@@ -138,9 +140,10 @@ For settings, data locations and diagnostics, see [`docs/guide.md`](docs/guide.m
 
 ## Privacy
 
-- Glasshouse works fully offline, with no account or telemetry.
+- No account and no telemetry. Everything except the two features below works offline.
 - Search keeps file names in memory and never reads file contents. What you open from the bar is remembered in `search-opened.txt` on this PC so it can rank higher. Clear it with **Forget what I opened** in the tray menu.
-- The only network feature is the optional **record label** lookup in the Music widget. It's off by default. When you turn it on, the album and artist of the playing track are sent to [MusicBrainz](https://musicbrainz.org/). Results are kept in memory only, and no listening history is saved to disk.
+- **Weather** in the Clock widget is on by default. While the clock is showing it, your location, rounded to about 11 km, is sent to [Open-Meteo](https://open-meteo.com/) every 20 minutes. The location comes from Windows, if you allow it, or from a city you choose. City names you look up are sent there too. A chosen city is saved on this PC. Turn off **Show weather** and nothing is sent.
+- **Record label** lookup in the Music widget is optional and off by default. When you turn it on, the album and artist of the playing track are sent to [MusicBrainz](https://musicbrainz.org/). Results are kept in memory only, and no listening history is saved to disk.
 
 ---
 
@@ -170,5 +173,6 @@ To run offscreen verification checks with generated events and backgrounds:
 - **License:** [MIT](LICENSE.md).
 - **Typography:** [Inter](https://rsms.me/inter/), bundled under the [SIL Open Font License](Engine/Fonts/OFL.txt).
 - **Icons:** source app icons come from [Simple Icons](https://simpleicons.org/) (CC0), and generic icons from [Lucide](https://lucide.dev/). The app icon was made with an online generator using Material Symbols (Apache 2.0). See `THIRD_PARTY_NOTICES` for the full list.
+- **Weather:** data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Trademarks:** Spotify, Apple Music, YouTube, VLC and browser names and logos belong to their owners. Glasshouse is not affiliated with or endorsed by them.
 - **Author:** [rishi-t-99](https://github.com/rishi-t-99)
