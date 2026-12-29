@@ -101,22 +101,18 @@ static class Verify {
         using(var map=new Frost())
         using(var panel=new GlassOptions(Preferences.Default,1,delegate{},fonts,map,Color.Blue)){
             map.SetTestScreen(System.Windows.Forms.Screen.PrimaryScreen.Bounds,new Bitmap(64,64));
-            panel.HandleKey(System.Windows.Forms.Keys.Control|System.Windows.Forms.Keys.Tab);
-            using(var shot=panel.Snapshot())shot.Save("cycle-motion.png",ImageFormat.Png);
-            for(int i=0;i<7;i++)panel.HandleKey(System.Windows.Forms.Keys.Tab);
-            panel.HandleKey(System.Windows.Forms.Keys.Space);
+            Action<System.Windows.Forms.Keys> press=delegate(System.Windows.Forms.Keys key){panel.HandleKey(key);};
+            panel.Go(GlassOptions.CountdownTab);press(System.Windows.Forms.Keys.Tab);press(System.Windows.Forms.Keys.Space);
             Require(panel.Choices.AutoCycle,"keyboard auto cycle");
-            panel.HandleKey(System.Windows.Forms.Keys.Tab);panel.HandleKey(System.Windows.Forms.Keys.End);
+            press(System.Windows.Forms.Keys.Tab);press(System.Windows.Forms.Keys.End);
             Require(panel.Choices.IdleMinutes==10,"keyboard start after");
-            panel.HandleKey(System.Windows.Forms.Keys.Tab);panel.HandleKey(System.Windows.Forms.Keys.End);
+            press(System.Windows.Forms.Keys.Tab);press(System.Windows.Forms.Keys.End);
             Require(panel.Choices.SwitchSeconds==60,"keyboard switch every");
-            panel.HandleKey(System.Windows.Forms.Keys.Tab);panel.HandleKey(System.Windows.Forms.Keys.Space);
-            panel.HandleKey(System.Windows.Forms.Keys.Tab);panel.HandleKey(System.Windows.Forms.Keys.Space);
+            press(System.Windows.Forms.Keys.Tab);press(System.Windows.Forms.Keys.Space);
+            press(System.Windows.Forms.Keys.Tab);press(System.Windows.Forms.Keys.Space);
             Require(panel.Choices.ReturnFirst && panel.Choices.PinUrgent,"keyboard cycle toggles");
-            for(int i=0;i<2;i++)panel.HandleKey(System.Windows.Forms.Keys.Control|System.Windows.Forms.Keys.Tab);
             using(var shot=panel.Snapshot())shot.Save("cycle-widgets.png",ImageFormat.Png);
-            for(int i=0;i<8;i++)panel.HandleKey(System.Windows.Forms.Keys.Tab);
-            panel.HandleKey(System.Windows.Forms.Keys.Space);
+            panel.Go(GlassOptions.MusicTab);panel.Go(GlassOptions.Rotate);press(System.Windows.Forms.Keys.Space);
             Require(!panel.Choices.RotateLabel,"keyboard rotation");
         }
         Console.WriteLine("1/2/3/10 countdowns, loop, urgency, clock changes, settings migration and all 12 intervals passed.");
@@ -166,7 +162,7 @@ static class Verify {
             using(var fonts=new TypeKit()){Cycles(fonts);MusicChecks.FooterTests(fonts);}
             return;
         }
-        if(args.Length==1 && args[0]=="--search"){SearchTests.Run();return;}
+        if(args.Length==1 && args[0]=="--search"){SearchFieldTests.Run();SearchTests.Run();return;}
         if(args.Length==1 && args[0]=="--labels"){MusicChecks.Labels();return;}
         if(args.Length==1 && args[0]=="--music-style"){
             using(var fonts=new TypeKit())MusicChecks.MusicStyle(fonts);

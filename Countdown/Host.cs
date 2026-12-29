@@ -18,7 +18,16 @@ sealed partial class Widget : IDesktopWidget {
             return n==0?"No countdowns yet":n==1?state.Current().title:state.Current().title+"  ·  "+(state.index+1)+" of "+n;
         }
     }
-    public void Open(Point position,Preferences preferences){Show();}
+    public void Open(Point position,Preferences preferences,bool animate){
+        if(animate && animateEnabled)morph.Start(true);
+        Show();
+    }
+    public bool Depart(){
+        if(closing || !animateEnabled || dragging)return false;
+        if(menu!=null)menu.Close();
+        leaving=true;cycleTimer.Stop();morph.Start(false);Redraw(false);
+        return true;
+    }
     public void Primary(){Edit(false);}
     public void Raise(bool on){
         if(!closing)Desktop.Layer(Handle,on||prefs.Top,!on&&prefs.Normal);

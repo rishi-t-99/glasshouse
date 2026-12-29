@@ -21,6 +21,9 @@ sealed class SearchBar : GlassPanel {
     string text="",answered="";
     int caret,anchor,selected,pressed=-1;
     float scroll;
+    Rectangle area;
+    int rest;
+    readonly Action<Point> moved;
     bool lit=true,selecting,finished;
     Point pointer;
     internal List<SearchResult> Results {get{return results;}}
@@ -28,9 +31,9 @@ sealed class SearchBar : GlassPanel {
     internal string Query {get{return text;}}
     internal int Selected {get{return selected;}}
 
-    public SearchBar(SearchService source,TypeKit type,Frost map,float dpi,GlassStyle style,Color accent,Action<SearchResult,bool> launch)
+    public SearchBar(SearchService source,TypeKit type,Frost map,float dpi,GlassStyle style,Color accent,Action<SearchResult,bool> launch,Action<Point> placed)
         :base(type,map,dpi,style,accent,W,Bar,24){
-        service=source;fonts=type;open=launch;
+        service=source;fonts=type;open=launch;moved=placed;
         Text=Application.ProductName+" search";AccessibleRole=AccessibleRole.Dialog;AccessibleName="Search apps and files";
         service.IconReady+=IconReady;
         blink.Tick+=delegate{lit=!lit;PaintPanel();};
@@ -38,7 +41,25 @@ sealed class SearchBar : GlassPanel {
     internal static float Fit(Rectangle work,float dpi){
         return Math.Min(dpi,Math.Min(work.Width/(float)(W+2*GlassCard.P),work.Height*.78f/(Bar+8*Row+14+2*GlassCard.P)));
     }
-    public void Place(Rectangle work){Location=new Point(work.Left+(work.Width-Width)/2,work.Top+(int)(work.Height*.2f));}
+    // The saved place is where the closed bar sits. A long list near the bottom
+    // of the screen pushes the window up, and it returns when the list shrinks.
+    public void Place(Rectangle work,Point? saved){
+        area=work;
+        var at=saved??new Point(work.Left+(work.Width-Width)/2,work.Top+(int)(work.Height*.2f));
+        Location=ClampTo(at,work);rest=Top;
+    }
+    void Drag(){
+        int before=Top;var start=Location;
+        Desktop.Drag(Handle);
+        if(finished || Location==start)return;
+        area=Screen.FromControl(this).WorkingArea;
+        rest=Math.Max(area.Top,Math.Min(area.Bottom-Px(Bar+2*GlassCard.P),rest+Top-before));
+        Settle();moved(new Point(Left,rest));
+    }
+    void Settle(){
+        var next=ClampTo(new Point(Left,rest),area);
+        if(Location!=next)Location=next;
+    }
     void IconReady(){
         try{if(!finished && IsHandleCreated)BeginInvoke((Action)delegate{if(!finished)PaintPanel();});}
         catch(InvalidOperationException){}
@@ -59,14 +80,10 @@ sealed class SearchBar : GlassPanel {
     }
 
     // Text field
-    static StringFormat Format(){
-        return new StringFormat(StringFormat.GenericTypographic){LineAlignment=StringAlignment.Center,
-            FormatFlags=StringFormatFlags.NoWrap|StringFormatFlags.MeasureTrailingSpaces|StringFormatFlags.NoClip};
-    }
-    float Measure(Graphics g,int length){
-        if(length==0)return 0;
-        using(var format=Format())return g.MeasureString(text.Substring(0,length),fonts.Get(TextSize,0),Int32.MaxValue,format).Width;
-    }
+    // Measured and drawn exactly like menu labels. A mark after the text keeps
+    // trailing spaces, which this format would otherwise ignore.
+    float Extent(Graphics g,string value){return g.MeasureString(value,fonts.Get(TextSize,0),Int32.MaxValue,StringFormat.GenericTypographic).Width;}
+    float Measure(Graphics g,int length){return length==0?0:Math.Max(0,Extent(g,text.Substring(0,length)+".")-Extent(g,"."));}
     int IndexAt(float x){
         using(var probe=new Bitmap(1,1))using(var g=Graphics.FromImage(probe)){
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAlias;
@@ -104,6 +121,7 @@ sealed class SearchBar : GlassPanel {
         answered=query;results=list;selected=0;pressed=-1;
         int rows=query.Length==0?0:Math.Max(1,list.Count);
         SetHeight(rows==0?Bar:Bar+rows*Row+14);
+        Settle();
         if(list.Count>0)AccessibleName=Describe(0);
         PaintPanel();
     }
@@ -118,14 +136,14 @@ sealed class SearchBar : GlassPanel {
         g.SetClip(new RectangleF(TextX-1,0,W-TextX-20,Bar));
         if(text.Length==0)Label(g,"Search apps and files",new RectangleF(TextX,0,420,Bar),TextSize,Ink(175));
         else{
-            float at=Measure(g,caret),room=W-TextX-30;
+            float at=Measure(g,caret),full=Measure(g,text.Length),room=W-TextX-30;
             if(at-scroll>room)scroll=at-room;else if(at<scroll)scroll=at;
+            scroll=Math.Max(0,Math.Min(scroll,full-room));
             if(caret!=anchor){
                 float a=Measure(g,Math.Min(caret,anchor)),b=Measure(g,Math.Max(caret,anchor));
                 Fill(g,new RectangleF(TextX-scroll+a,16,b-a,28),4,Color.FromArgb(90,Emphasis));
             }
-            using(var ink=new SolidBrush(Ink()))using(var format=Format())
-                g.DrawString(text,fonts.Get(TextSize,0),ink,new RectangleF(TextX-scroll,0,4000,Bar),format);
+            Label(g,text,new RectangleF(TextX-scroll,0,full+40,Bar),TextSize,Ink());
         }
         if(lit && caret==anchor)using(var pen=new Pen(Emphasis,1.8f)){
             float x=TextX-scroll+(text.Length==0?0:Measure(g,caret))+.5f;
@@ -135,7 +153,7 @@ sealed class SearchBar : GlassPanel {
         if(answered.Length==0)return;
         Hairline(g,18,Bar,W-18);
         if(results.Count==0){
-            Label(g,service.Indexing?"Nothing yet. Still reading your folders...":"No results",new RectangleF(24,Bar+7,W-48,Row),14,Ink(190));return;
+            Label(g,(service.Indexing?"Still reading your folders. Nothing yet for ":"No results for ")+"\u201c"+answered+"\u201d",new RectangleF(24,Bar+7,W-48,Row),14,Ink(190));return;
         }
         for(int i=0;i<results.Count;i++){
             var item=results[i];float y=Bar+7+i*Row;
@@ -222,6 +240,13 @@ sealed class SearchBar : GlassPanel {
     }
     internal void Type(string value){Insert(value);}
 
+    bool OnText(PointF p){
+        if(text.Length==0 || p.Y<8 || p.Y>Bar-8 || p.X<TextX-3)return false;
+        using(var probe=new Bitmap(1,1))using(var g=Graphics.FromImage(probe)){
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAlias;
+            return p.X<=Math.Min(W-24,TextX-scroll+Measure(g,text.Length)+6);
+        }
+    }
     int Hit(Point point){
         var p=Local(point);
         if(answered.Length==0 || p.X<8 || p.X>W-8 || p.Y<Bar+7)return -1;
@@ -235,14 +260,17 @@ sealed class SearchBar : GlassPanel {
         if(pointer==Cursor.Position)return;
         pointer=Cursor.Position;
         int i=Hit(e.Location);
-        Cursor=i>=0?Cursors.Hand:Local(e.Location).Y<Bar && Local(e.Location).X>TextX-4?Cursors.IBeam:Cursors.Default;
+        Cursor=i>=0?Cursors.Hand:OnText(Local(e.Location))?Cursors.IBeam:Cursors.SizeAll;
         if(i>=0 && i!=selected)Select(i);
     }
     protected override void OnMouseDown(MouseEventArgs e){
         base.OnMouseDown(e);
         if(e.Button!=MouseButtons.Left)return;
         pressed=Hit(e.Location);
-        if(pressed<0 && Local(e.Location).Y<Bar){selecting=true;CaretTo(IndexAt(Local(e.Location).X),(ModifierKeys&Keys.Shift)!=0);}
+        if(pressed>=0)return;
+        if(OnText(Local(e.Location))){selecting=true;CaretTo(IndexAt(Local(e.Location).X),(ModifierKeys&Keys.Shift)!=0);}
+        // Everything that is not text or a result moves the bar.
+        else Drag();
     }
     protected override void OnMouseUp(MouseEventArgs e){
         base.OnMouseUp(e);selecting=false;
@@ -251,7 +279,7 @@ sealed class SearchBar : GlassPanel {
     }
     protected override void OnMouseDoubleClick(MouseEventArgs e){
         base.OnMouseDoubleClick(e);
-        if(Local(e.Location).Y<Bar){anchor=0;caret=text.Length;PaintPanel();}
+        if(OnText(Local(e.Location))){anchor=0;caret=text.Length;PaintPanel();}
     }
 }
 }

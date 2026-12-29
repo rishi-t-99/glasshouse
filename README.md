@@ -54,11 +54,13 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 ### Widget manager
 - Choose **Manage widgets...** from any right-click menu or the tray icon.
 - Show or hide each widget, see what it is doing and reset its position.
+- Widgets form out of a small drop of glass when you show them and melt away when you hide them. **Reduce motion** turns this off.
 - **Find** lifts a widget above other windows for a moment and draws a ring around it.
 
 ### Search bar
 - Press **Alt+Space** anywhere to find apps, files and folders by name. Off by default. Turn it on in the widget manager or the tray menu.
 - **Enter** opens the result, **Ctrl+Enter** shows it in its folder and **Esc** closes the bar.
+- Drag it anywhere on the screen. It remembers the spot.
 - Forgives small typing mistakes and learns what you open.
 - Works out sums such as `45*12`, and can show or hide widgets.
 - Uses its own list of file names instead of Windows Search. It covers your user folder and any folders you add.

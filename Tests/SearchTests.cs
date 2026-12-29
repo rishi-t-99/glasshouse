@@ -63,3 +63,34 @@ static class SearchTests {
         Console.WriteLine("Matching, sums, live index, ranking and history passed. 300,000 names in "+time.ElapsedMilliseconds+" ms.");
     }
 }
+
+// Draws the real bar and looks for its letters. Text that is measured or
+// placed wrongly leaves the field empty while the results still appear.
+static class SearchFieldTests {
+    static int Ink(System.Drawing.Bitmap image,int from,int to){
+        int dark=255,light=0;
+        for(int x=from;x<to;x++)for(int y=30;y<52;y++){int v=(int)(255*image.GetPixel(x,y).GetBrightness());dark=Math.Min(dark,v);light=Math.Max(light,v);}
+        return light-dark;
+    }
+    public static void Run(){
+        using(var fonts=new Glasshouse.Rendering.TypeKit())using(var map=new Glasshouse.Rendering.Frost()){
+            var paper=new System.Drawing.Bitmap(64,64);
+            using(var g=System.Drawing.Graphics.FromImage(paper))g.Clear(System.Drawing.Color.FromArgb(190,230,160));
+            map.SetTestScreen(System.Windows.Forms.Screen.PrimaryScreen.Bounds,paper);
+            string root=Path.Combine(Path.GetTempPath(),"Glasshouse-field-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+            using(var service=new SearchService(root,root,new string[0],delegate{return null;}))
+            foreach(bool bright in new[]{false,true})
+            using(var bar=new SearchBar(service,fonts,map,1,new Glasshouse.Rendering.GlassStyle(bright,60),System.Drawing.Color.Blue,delegate{},delegate{})){
+                bar.Type("hello  ");
+                using(var shot=bar.Snapshot()){
+                    if(Ink(shot,69,112)<90 || Ink(shot,150,400)>40)throw new Exception("Search: typed text is not visible, contrast "+Ink(shot,69,112)+" and "+Ink(shot,150,400));
+                    if(bright)shot.Save("search-field.png");
+                }
+                bar.Type(new string('w',150));
+                using(var shot=bar.Snapshot())if(Ink(shot,500,600)<90)throw new Exception("Search: long text does not follow the caret");
+            }
+            Directory.Delete(root,true);
+        }
+        Console.WriteLine("Typed text is visible in light and dark, and long text scrolls.");
+    }
+}

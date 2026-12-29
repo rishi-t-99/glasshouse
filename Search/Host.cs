@@ -21,6 +21,7 @@ sealed partial class Shell {
     SearchService search;
     SearchBar bar;
     int shortcut;
+    Point? searchPlace;
     bool shortcutTaken;
     public bool SearchOn {get{return search!=null;}}
     public string SearchStatus {
@@ -31,7 +32,7 @@ sealed partial class Shell {
     }
     string SearchFile {get{return Path.Combine(store.Folder,"search-v1.txt");}}
 
-    // First line on|shortcut, then one extra folder per line.
+    // First line on|shortcut|x|y with an optional position, then one extra folder per line.
     void StartSearch(){
         try{
             if(!File.Exists(SearchFile))return;
@@ -40,6 +41,8 @@ sealed partial class Shell {
             string[] fields=lines[0].Split('|');
             int n;
             if(fields.Length>1 && Int32.TryParse(fields[1],out n) && n>=0 && n<Shortcuts.Length)shortcut=n;
+            int x,y;
+            if(fields.Length==4 && Int32.TryParse(fields[2],out x) && Int32.TryParse(fields[3],out y))searchPlace=new Point(x,y);
             for(int i=1;i<lines.Length;i++)if(lines[i].Trim().Length>0)searchFolders.Add(lines[i].Trim());
             if(fields[0]=="on")EnableSearch(true,false);
         }catch(IOException){}catch(UnauthorizedAccessException){}
@@ -47,7 +50,7 @@ sealed partial class Shell {
     void SaveSearch(){
         if(testing)return;
         try{
-            var lines=new List<string>{(search!=null?"on|":"off|")+shortcut};lines.AddRange(searchFolders);
+            var lines=new List<string>{(search!=null?"on|":"off|")+shortcut+(searchPlace.HasValue?"|"+searchPlace.Value.X+"|"+searchPlace.Value.Y:"")};lines.AddRange(searchFolders);
             Directory.CreateDirectory(store.Folder);File.WriteAllLines(SearchFile,lines);
         }catch(Exception e){MessageBox.Show(e.Message,"Could not save search settings");}
     }
@@ -83,13 +86,15 @@ sealed partial class Shell {
         if(bar!=null){bar.Finish();return;}
         if(SettingsOpen())return;
         if(menu!=null)menu.Close();
-        var work=Screen.FromPoint(Cursor.Position).WorkingArea;
+        // A moved bar stays on its own screen, if that screen is still there.
+        bool kept=searchPlace.HasValue && Array.Exists(Screen.AllScreens,s=>s.WorkingArea.Contains(new Point(searchPlace.Value.X+40,searchPlace.Value.Y+40)));
+        var work=Screen.FromPoint(kept?new Point(searchPlace.Value.X+40,searchPlace.Value.Y+40):Cursor.Position).WorkingArea;
         float dpi=GlassPanel.ScaleAt(new Point(work.Left+1,work.Top+1),1);
         search.RefreshApps();
-        bar=new SearchBar(search,fonts,Frost,SearchBar.Fit(work,dpi),prefs.Style,DefaultAccent,OpenResult);
+        bar=new SearchBar(search,fonts,Frost,SearchBar.Fit(work,dpi),prefs.Style,DefaultAccent,OpenResult,delegate(Point p){searchPlace=p;SaveSearch();});
         var opened=bar;
         bar.FormClosed+=delegate{if(bar==opened)bar=null;};
-        bar.Place(work);bar.Show();
+        bar.Place(work,kept?searchPlace:null);bar.Show();
         SetForegroundWindow(bar.Handle);bar.Activate();
     }
     void OpenResult(SearchResult result,bool reveal){
@@ -142,7 +147,8 @@ sealed partial class Shell {
         }
         list.Add(Command("Add a folder...",Glyph.Plus,AddSearchFolder));
         list.Add(new MenuEntry());
-        list.Add(new MenuEntry{Title="Forget what I opened",Icon=Glyph.Reset,Enabled=search!=null,Invoke=delegate{if(search!=null)search.Forget();}});
+        list.Add(new MenuEntry{Title="Reset position",Icon=Glyph.Reset,Enabled=searchPlace.HasValue,Invoke=delegate{searchPlace=null;SaveSearch();}});
+        list.Add(new MenuEntry{Title="Forget what I opened",Icon=Glyph.Clock,Enabled=search!=null,Invoke=delegate{if(search!=null)search.Forget();}});
         return list;
     }
     void AddSearchFolder(){

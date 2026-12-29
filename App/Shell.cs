@@ -10,7 +10,9 @@ using System.Windows.Forms;
 interface IDesktopWidget : IDisposable {
     Rectangle Bounds {get;}
     Color Accent {get;}
-    void Open(Point position,Preferences preferences);
+    void Open(Point position,Preferences preferences,bool animate);
+    // Play the closing effect. False means there is none, so dispose it now.
+    bool Depart();
     void RefreshView(Preferences preferences);
     void WallpaperChanged();
     // One line for the widget manager, such as the current event or player.
@@ -35,6 +37,9 @@ sealed class WidgetSlot {
     public Func<IDesktopWidget> Create;
     public IDesktopWidget Window;
     public Point? Position;
+    // Still melting away after it was switched off.
+    internal IDesktopWidget Leaving;
+    internal Timer Ending;
 }
 
 delegate void PreferenceEdit(ref Preferences preferences);
@@ -117,11 +122,12 @@ sealed partial class Shell : ApplicationContext {
         if(testing || closing || open==(slot.Window!=null))return;
         if(open){
             StartWallpaper();
+            Finish(slot);
             var position=slot.Position??NewPosition();
             IDesktopWidget created=null;
             try{
                 created=slot.Create();slot.Window=created;
-                created.Open(position,prefs);
+                created.Open(position,prefs,save);
                 // Remember an automatic place too, so it cannot change after a restart.
                 if(!slot.KeepsOwnPosition)slot.Position=position;
             }catch(Exception ex){
@@ -134,10 +140,20 @@ sealed partial class Shell : ApplicationContext {
         }else{
             var old=slot.Window;slot.Window=null;
             if(raised==old)Lower();
-            old.Dispose();
+            Finish(slot);
+            if(save && old.Depart()){
+                slot.Leaving=old;
+                slot.Ending=new Timer{Interval=GlassMorph.Vanish+60};
+                slot.Ending.Tick+=delegate{Finish(slot);};
+                slot.Ending.Start();
+            }else old.Dispose();
         }
         if(save)SaveSlot(slot);
         if(manager!=null)manager.Reload();
+    }
+    static void Finish(WidgetSlot slot){
+        if(slot.Ending!=null){slot.Ending.Dispose();slot.Ending=null;}
+        if(slot.Leaving!=null){var old=slot.Leaving;slot.Leaving=null;old.Dispose();}
     }
     // Find a widget that sits behind other windows or has faded out.
     public void Locate(WidgetSlot slot){
@@ -258,27 +274,23 @@ sealed partial class Shell : ApplicationContext {
         bool available;
         prefs.Startup=Startup(out available);
         var initial=prefs;
-        var music=slots.Find(slot=>slot.Key=="music");
         var bounds=from==null?new Rectangle(Cursor.Position,Size.Empty):from.Bounds;
         var work=Screen.FromRectangle(bounds).WorkingArea;
-        float dpi=Math.Min(GlassPanel.ScaleAt(new Point(work.Left+1,work.Top+1),1),Math.Min(work.Width/400f,work.Height/498f));
+        float dpi=Math.Min(GlassPanel.ScaleAt(new Point(work.Left+1,work.Top+1),1),Math.Min(work.Width/(float)(GlassOptions.W+2*GlassCard.P),work.Height/(float)(GlassOptions.H+2*GlassCard.P)));
         foreach(var slot in slots)if(slot.Window!=null)slot.Window.BeginPreview();
         using(options=new GlassOptions(initial,dpi,Preview,fonts,Frost,from==null?DefaultAccent:from.Accent,available)){
-            options.ExtraLabel=music.Title;options.ExtraEnabled=music.Window!=null;
             options.ShowNear(bounds,work);
             bool keep=options.ShowDialog()==DialogResult.OK;
             if(closing){options=null;return;}
             Preview(keep?options.Choices:initial);
             foreach(var slot in slots)if(slot.Window!=null)slot.Window.EndPreview(keep);
             if(keep){
-                bool toggled=options.ExtraEnabled!=(music.Window!=null);
-                if(!toggled || !initial.Equals(prefs))SavePreferences();
+                SavePreferences();
                 if(initial.Locked!=prefs.Locked || initial.Top!=prefs.Top)SaveState();
                 if(available && initial.Startup!=prefs.Startup){
                     try{SetStartup(prefs.Startup);}
                     catch(Exception e){prefs.Startup=initial.Startup;MessageBox.Show(e.Message,"Startup setting");}
                 }
-                SetOpen(music,options.ExtraEnabled);
             }
         }
         options=null;
@@ -387,6 +399,7 @@ sealed partial class Shell : ApplicationContext {
         if(manager!=null)manager.Close();
         StopSearch();
         Lower();
+        foreach(var slot in slots)Finish(slot);
         foreach(var slot in slots)if(slot.Window!=null){
             var old=slot.Window;slot.Window=null;old.Dispose();
         }

@@ -31,8 +31,8 @@ public sealed class MenuEntry {
 }
 
 public sealed class GlassMenu : GlassPanel,IMessageFilter {
-    const int Row=30,Gap=11,Heading=26,Inset=6,Indent=42;
-    const float TitleSize=13.5f,ValueSize=12;
+    const int Row=32,Gap=13,Heading=28,Inset=7,Indent=46,Edge=17,Corner=19;
+    const float TitleSize=13.5f,ValueSize=12.5f;
     readonly int PanelWidth,indent;
     readonly TypeKit fonts;
     readonly Frost frost;
@@ -59,7 +59,7 @@ public sealed class GlassMenu : GlassPanel,IMessageFilter {
     // Text starts further right when any row has an icon or a tick.
     static int TextLeft(List<MenuEntry> menu){
         return menu.Exists(item=>!item.Separator && (item.Icon!=Glyph.None || item.Kind==MenuKind.Choice ||
-            item.Kind==MenuKind.Command && item.Checked))?Indent:17;
+            item.Kind==MenuKind.Command && item.Checked))?Indent:Edge;
     }
     static float Measure(Graphics g,TypeKit type,string text,float size){
         return String.IsNullOrEmpty(text)?0:g.MeasureString(text,type.Get(size,0),Int32.MaxValue,StringFormat.GenericTypographic).Width;
@@ -71,11 +71,11 @@ public sealed class GlassMenu : GlassPanel,IMessageFilter {
             foreach(var item in menu)if(!item.Separator){
                 float w=Measure(g,type,item.Title,TitleSize)+4;
                 if(item.Value!=null)w+=22+Math.Max(Measure(g,type,item.Value(),ValueSize),Measure(g,type,item.Widest,ValueSize));
-                w+=item.Items!=null?18:item.Kind==MenuKind.Switch?54:0;
+                w+=item.Items!=null?20:item.Kind==MenuKind.Switch?58:0;
                 width=Math.Max(width,w);
             }
         }
-        return Math.Max(184,Math.Min(340,(int)Math.Ceiling(left+width+17)));
+        return Math.Max(208,Math.Min(360,(int)Math.Ceiling(left+width+Edge)));
     }
     internal static float Fit(List<MenuEntry> menu,TypeKit type,Rectangle work,float scale){
         return Math.Min(scale,Math.Min(work.Width/(float)(MenuWidth(menu,type)+2*GlassCard.P),
@@ -84,7 +84,7 @@ public sealed class GlassMenu : GlassPanel,IMessageFilter {
     public GlassMenu(List<MenuEntry> menu,TypeKit type,Frost map,float scale,GlassStyle appearance,Color accent)
         :this(menu,type,map,scale,appearance,accent,null){}
     GlassMenu(List<MenuEntry> menu,TypeKit type,Frost map,float scale,GlassStyle appearance,Color accent,GlassMenu parent)
-        :base(type,map,scale,appearance,accent,MenuWidth(menu,type),MenuHeight(menu),17){
+        :base(type,map,scale,appearance,accent,MenuWidth(menu,type),MenuHeight(menu),Corner){
         PanelWidth=MenuWidth(menu,type);indent=TextLeft(menu);
         items=menu;fonts=type;frost=map;owner=parent;
         // A TopMost form takes focus when shown. A submenu gets the style bit instead.
@@ -169,9 +169,9 @@ public sealed class GlassMenu : GlassPanel,IMessageFilter {
             var next=new GlassMenu(list,fonts,frost,Fit(list,fonts,work,ScaleFactor),style,Accent,this);
             int y=Inset;
             for(int n=0;n<i;n++)y+=HeightOf(items[n]);
-            int right=Left+Px(PanelWidth+2);
+            int right=Left+Px(PanelWidth+3);
             bool left=right+next.Width-Px(GlassCard.P)>work.Right;
-            next.PlaceBeside(new Point(left?Left-next.Width+Px(2*GlassCard.P-2):right,Top+Px(y-Inset)),work,left);
+            next.PlaceBeside(new Point(left?Left-next.Width+Px(2*GlassCard.P-3):right,Top+Px(y-Inset)),work,left);
             child=next;childRow=i;
             next.Show(this);
         }
@@ -200,33 +200,33 @@ public sealed class GlassMenu : GlassPanel,IMessageFilter {
         int y=Inset;
         for(int i=0;i<items.Count;i++){
             MenuEntry item=items[i];
-            if(item.Separator){Hairline(g,15,y+Gap/2f,PanelWidth-15);y+=Gap;continue;}
+            if(item.Separator){Hairline(g,Edge,y+Gap/2f,PanelWidth-Edge);y+=Gap;continue;}
             if(item.Kind==MenuKind.Caption){
-                Label(g,item.Title,new RectangleF(indent,y+4,PanelWidth-indent-15,Heading-4),11.5f,Ink(190));
+                Label(g,item.Title,new RectangleF(indent,y+6,PanelWidth-indent-Edge,Heading-6),12,Ink(190));
                 y+=Heading;continue;
             }
             bool hot=(selected==i || childRow==i) && item.Enabled;
             if(hot){
-                var r=new RectangleF(6,y,PanelWidth-12,Row);
-                Fill(g,r,8,Color.FromArgb(pressed==i?36:28,Accent));
-                Outline(g,r,8,Ink(32),.7f);
+                // Follow the theme, as the settings and search do. An accent
+                // taken from album art could be hard to see on the glass.
+                Fill(g,new RectangleF(Inset,y,PanelWidth-2*Inset,Row),Corner-Inset,Color.FromArgb((Light?46:60)+(pressed==i?22:0),Emphasis));
             }
             Color text=Ink(item.Enabled?255:Contrast.MinimumInk);
             bool tick=item.Kind!=MenuKind.Switch && item.Checked;
             if(tick)using(var p=new Pen(item.Kind==MenuKind.Choice?Emphasis:text,1.9f)){
                 p.StartCap=p.EndCap=LineCap.Round;p.LineJoin=LineJoin.Round;
-                g.DrawLines(p,new[]{new PointF(18,y+15.5f),new PointF(21.5f,y+19),new PointF(28,y+11.5f)});
-            }else Glyphs.Draw(g,item.Icon,15.5f,y+7,16,Ink(item.Enabled?(hot?255:205):120));
-            float right=PanelWidth-15;
+                g.DrawLines(p,new[]{new PointF(19.5f,y+16.5f),new PointF(23,y+20),new PointF(29.5f,y+12.5f)});
+            }else Glyphs.Draw(g,item.Icon,Edge-.5f,y+7.5f,17,Ink(item.Enabled?(hot?255:205):120));
+            float right=PanelWidth-Edge;
             if(item.Items!=null){
                 using(var p=new Pen(Ink(hot?235:165),1.5f)){
                     p.StartCap=p.EndCap=LineCap.Round;p.LineJoin=LineJoin.Round;
-                    g.DrawLines(p,new[]{new PointF(right-4.5f,y+11),new PointF(right-.5f,y+15),new PointF(right-4.5f,y+19)});
+                    g.DrawLines(p,new[]{new PointF(right-5.5f,y+11.5f),new PointF(right-1,y+16),new PointF(right-5.5f,y+20.5f)});
                 }
-                right-=14;
+                right-=16;
             }else if(item.Kind==MenuKind.Switch){
-                Pill(g,new RectangleF(right-32,y+6,32,18),item.Checked,item.Enabled);
-                right-=42;
+                Pill(g,new RectangleF(right-35,y+6,35,20),item.Checked,item.Enabled);
+                right-=46;
             }
             float split=right;
             if(item.Value!=null){

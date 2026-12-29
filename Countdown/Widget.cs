@@ -172,6 +172,7 @@ sealed partial class Widget:Form {
         if(changed)shell.RefreshOthers(this);
     }
     protected override void WndProc(ref Message m){
+        if(leaving && m.Msg==0x84){m.Result=new IntPtr(-1);return;}
         if(ready&&!closing){
             if(m.Msg==DisplayFrames.Pulse){display.Dispatch();return;}
             if(m.Msg==0x112 && ((int)m.WParam&0xfff0)==0xf020)return;

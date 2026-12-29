@@ -96,7 +96,10 @@ namespace Glasshouse.Music {
         }
         protected override void OnPaintBackground(PaintEventArgs e){}
         protected override void OnPaint(PaintEventArgs e){}
-        public void Open(Point position,Preferences preferences){
+        readonly GlassMorph melt=new GlassMorph();
+        bool leaving;
+        public void Open(Point position,Preferences preferences,bool animated=false){
+            if(animated && Desktop.Animations)melt.Start(true);
             origin=position;prefs=preferences;Location=position;Show();
         }
         protected override void OnShown(EventArgs e){
@@ -166,7 +169,7 @@ namespace Glasshouse.Music {
         public void RefreshView(Preferences preferences){
             if(stopped)return;
             prefs=preferences;animate=Desktop.Animations;frames.Reset();
-            if(!animate){content.Settle();fill.Stop();}
+            if(!animate){content.Settle();fill.Stop();melt.Stop();}
             CheckEmpty();
             content.LabelEnabled=prefs.ShowLabel && prefs.RotateLabel;
             if(source!=null)source.Manual=prefs.Manual;
@@ -178,7 +181,15 @@ namespace Glasshouse.Music {
             PaintFrame(true);
             if(menu!=null)menu.ApplyAppearance(prefs.Style);
         }
+        public bool Depart(){
+            // A card that already faded out has nothing left to animate.
+            if(stopped || !animate || opacity==0 || drag!=null || card==null)return false;
+            if(menu!=null)menu.Close();
+            leaving=true;melt.Start(false);PaintFrame(false);
+            return true;
+        }
         protected override void WndProc(ref Message m){
+            if(leaving && m.Msg==0x84){m.Result=new IntPtr(-1);return;}
             if(!stopped && card!=null){
                 if(m.Msg==DisplayFrames.Pulse){frames.Dispatch();return;}
                 if(m.Msg==0x2e0 && drag!=null)return;
@@ -316,12 +327,13 @@ namespace Glasshouse.Music {
                 g.DrawImageUnscaled(card.Frame,0,0);
             }
             fill.Paint(surface.Pixels);
-            surface.Show(Handle,origin,opacity);
+            melt.Paint(surface.Pixels,card.Scale,card.Light);
+            surface.Show(Handle,origin,(byte)(opacity*melt.Opacity/255));
 #if MUSIC_CHECKS
             presentations++;
 #endif
             if(Location!=origin || Size!=surface.Pixels.Size)UpdateBounds();
-            if(changing || fill.Active || card.Adapting || (!content.Current.Empty &&
+            if(changing || fill.Active || melt.Active || card.Adapting || (!content.Current.Empty &&
                 (content.Source.Active || content.Sliding || scroll || t<1 || phase<1)))frames.Request();
         }
         int Hit(Point point){

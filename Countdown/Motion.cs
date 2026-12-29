@@ -24,7 +24,9 @@ sealed partial class Widget {
     long sampleStart,slideStart,slideTicks,slideSteps;
     static double Clock {get{return Stopwatch.GetTimestamp()*(1000.0/Stopwatch.Frequency);}}
     readonly FrostFill fill=new FrostFill();
-    bool Moving {get{return revealing||titles.Moving||pages.Active||rolling||fading||fill.Active||(face!=null && face.Adapting);}}
+    readonly GlassMorph morph=new GlassMorph();
+    bool leaving;
+    bool Moving {get{return revealing||titles.Moving||pages.Active||rolling||fading||fill.Active||morph.Active||(face!=null && face.Adapting);}}
 
     Bitmap LayerBitmap(){return new Bitmap(face.Frame.Width,face.Frame.Height,PixelFormat.Format32bppPArgb);}
     static void CopyLayer(Graphics g,Bitmap layer){
@@ -61,6 +63,7 @@ sealed partial class Widget {
     }
     void MotionPreference(bool enabled){
         animateEnabled=enabled;
+        if(!enabled)morph.Stop();
         if(!enabled && Moving){StopAnimation();if(face.Adapting)Rebuild();else Present(Clock);}
     }
 
@@ -184,7 +187,7 @@ sealed partial class Widget {
         if(Moving && !dragging)display.Request();
         using(var g=Graphics.FromImage(surface.Pixels)){
             if(!Moving && !dragging)CopyLayer(g,face.Frame);
-            else if(!dragging && !face.Adapting && rolling && !pages.Active && !fading && !fill.Active){
+            else if(!dragging && !face.Adapting && rolling && !pages.Active && !fading && !fill.Active && !morph.Active){
                 if(!patch)CopyLayer(g,face.Frame);
                 PaintCells(g,ms,false);
             }
@@ -196,8 +199,9 @@ sealed partial class Widget {
             }
         }
         fill.Paint(surface.Pixels);
+        morph.Paint(surface.Pixels,face.Scale,face.Light);
         updatingPosition=true;
-        try{surface.Show(Handle,dragging?glassAt:Location);Frames++;}
+        try{surface.Show(Handle,dragging?glassAt:Location,morph.Opacity);Frames++;}
         finally{updatingPosition=false;}
         if(Moving){
             if(testing && pages.Active && slideStart==0)slideStart=Stopwatch.GetTimestamp();
@@ -211,7 +215,7 @@ sealed partial class Widget {
             SampleGlass(Screen.FromControl(this).Bounds,glassAt);
             face.Compose(false);
         }
-        bool patch=rolling && !face.Adapting && !pages.Active && !fading && !fill.Active;
+        bool patch=rolling && !face.Adapting && !pages.Active && !fading && !fill.Active && !morph.Active;
         if(rolling && ms-rollStart>=RollMs){
             rolling=false;
             Release(ref rollingPage);
