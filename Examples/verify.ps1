@@ -1,9 +1,9 @@
-param([switch]$MusicBenchmark,[switch]$EmptyIdle,[switch]$Panels,[switch]$LabelProbe,[switch]$Labels,[switch]$MusicStyle,[switch]$Rotation,[string]$OutputFolder=(Join-Path $PSScriptRoot 'test-output'))
+param([switch]$MusicBenchmark,[switch]$EmptyIdle,[switch]$Panels,[switch]$Search,[switch]$LabelProbe,[switch]$Labels,[switch]$MusicStyle,[switch]$Rotation,[string]$OutputFolder=(Join-Path $PSScriptRoot 'test-output'))
 $ErrorActionPreference='Stop'
 $folder=(New-Item -ItemType Directory -Path $OutputFolder -Force).FullName
 $compiler="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $root=Split-Path -Parent $PSScriptRoot
-$src=foreach($dir in 'Engine','App','Countdown','Music','Tests'){
+$src=foreach($dir in 'Engine','App','Countdown','Music','Search','Tests'){
     (Get-ChildItem -LiteralPath "$root\$dir" -File -Filter '*.cs' | Where-Object Name -ne 'Program.cs').FullName
 }
 $mediaRefs = & "$root\Music\References.ps1"
@@ -22,6 +22,7 @@ try {
     elseif ($MusicStyle) { & .\Verify.exe --music-style }
     elseif ($Labels) { & .\Verify.exe --labels }
     elseif ($EmptyIdle) { & .\Verify.exe --empty-idle }
+    elseif ($Search) { & .\Verify.exe --search }
     elseif ($Panels) { & .\Verify.exe --panels }
     elseif ($MusicBenchmark) { & .\Verify.exe --music-benchmark }
     else { & .\Verify.exe }

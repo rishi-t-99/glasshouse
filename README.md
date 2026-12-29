@@ -30,7 +30,7 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 
 ## Status
 
-> **Early version.** Glasshouse is in active development, though updates may be slow while I'm busy with exams. Planned: a clock widget, local music playback and a search bar.
+> **Early version.** Glasshouse is in active development, though updates may be slow while I'm busy with exams. Planned: a clock widget and local music playback.
 >
 ---
 
@@ -55,6 +55,13 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 - Choose **Manage widgets...** from any right-click menu or the tray icon.
 - Show or hide each widget, see what it is doing and reset its position.
 - **Find** lifts a widget above other windows for a moment and draws a ring around it.
+
+### Search bar
+- Press **Alt+Space** anywhere to find apps, files and folders by name. Off by default. Turn it on in the widget manager or the tray menu.
+- **Enter** opens the result, **Ctrl+Enter** shows it in its folder and **Esc** closes the bar.
+- Forgives small typing mistakes and learns what you open.
+- Works out sums such as `45*12`, and can show or hide widgets.
+- Uses its own list of file names instead of Windows Search. It covers your user folder and any folders you add.
 
 ### Shared engine
 - **Adaptive glass:** samples your wallpaper and switches between light and dark glass automatically, or set Auto, Light or Dark yourself.
@@ -123,6 +130,7 @@ For settings, data locations and diagnostics, see [`docs/guide.md`](docs/guide.m
 ## Privacy
 
 - Glasshouse works fully offline, with no account or telemetry.
+- Search keeps file names in memory and never reads file contents. What you open from the bar is remembered in `search-opened.txt` on this PC so it can rank higher. Clear it with **Forget what I opened** in the tray menu.
 - The only network feature is the optional **record label** lookup in the Music widget. It's off by default. When you turn it on, the album and artist of the playing track are sent to [MusicBrainz](https://musicbrainz.org/). Results are kept in memory only, and no listening history is saved to disk.
 
 ---
@@ -131,6 +139,7 @@ For settings, data locations and diagnostics, see [`docs/guide.md`](docs/guide.m
 
 - The glass samples your static wallpaper. It doesn't show windows or animated wallpapers behind it.
 - Windows 11 x64 only. Windows 10 is untested.
+- Search finds names, not text inside files. Hidden folders, `AppData` and `node_modules` are left out.
 - The executable is unsigned, so Windows SmartScreen may warn on first run.
 - Music source detection has been tested with Spotify. Other players (Chrome, Firefox, Edge, VLC, Apple Music) have so far been tested only in simulation.
 - Multiple monitors have not been tested on real hardware.

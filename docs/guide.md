@@ -22,6 +22,16 @@ Open Glasshouse.exe once. If you use the Open Glasshouse shortcut, it launches t
 5. In Auto, drag from a dark area to a bright area and back. The glass adapts over 250 ms. Each window samples its own wallpaper area. Separate brightness thresholds avoid flicker. Mixed backgrounds get extra tint.
 6. Small text uses a minimum opacity and Glasshouse checks the rendered glass after tint, blur and grain. It adds a neutral tint when the weakest text contrast would fall below the target. The check includes the backing of the APPROX badge. Contrast is measured using sRGB relative luminance and the designed opacity of fully covered text. Fading animation frames and partially covered glyph edges are excluded.
 
+## Search bar
+
+Right-click the tray icon and open **Search** to turn it on, choose Alt+Space, Ctrl+Space or Ctrl+Alt+Space, and add folders outside your user folder. If another app already uses the shortcut, the widget manager says so. Choose another one.
+
+Up, Down and Tab move through results. Esc clears the text, then closes the bar. Windows shortcuts such as Ctrl+A, Ctrl+C and Ctrl+V work in the field. Every word has to match the name, its initials or the folder it is in, in any order. A typing mistake is allowed when the exact letters find fewer than three results.
+
+The first scan runs in the background after you turn search on and each time Glasshouse starts. After that, Windows reports new, renamed and deleted files. A full scan every hour covers anything missed. The list holds up to a million names, in memory only. Hidden and system items, links, AppData, node_modules and folders starting with a dot are skipped. The shortcut, folders and on/off choice are in `search-v1.txt` beside the settings.
+
+Run `.\Examples\verify.ps1 -Search` to check matching, sums and live updates in a temporary folder. It also reports how many installed apps Windows lists.
+
 ## Countdown auto cycle
 
 Turn on **Auto cycle** in the Countdown menu or under **Settings → Motion**. It is off by default and needs at least two events. The default waits 3 idle minutes, then moves on every 30 seconds. Choose a delay of 1, 3, 5 or 10 minutes and an interval of 10, 30 or 60 seconds. Interacting with the widget restarts the delay. Cycling pauses when the widget is hidden, covered by a fullscreen app or using reduced motion. **Return to first** repeats the full delay after each loop. **Stay on events due within 24 hours** holds the displayed event until its deadline or until you move on yourself.
@@ -84,6 +94,7 @@ Start with [the engine guide](../Engine/README.md) and [the note card](../Exampl
 
 - Engine contains the glass, type, display scheduling, surfaces, menus, snapping, preferences and page motion.
 - App contains the shared tray icon, widget manager, menus, preferences, startup setting, error log and the list of widgets. To add a widget, implement IDesktopWidget, return a WidgetSlot with a title, description and icon as in Music/Host.cs, and add it to the list in App/Shell.cs. It then appears in the manager and tray menu.
+- Search contains the matcher, file index, app list and icons, and the bar. It is not a widget, so it is not in the widget list.
 - Countdown contains the event model, storage, editor, countdown layout, digit animation and window logic.
 - Tests contains the existing app diagnostics. The isolated runner in Examples excludes the app entry point.
 

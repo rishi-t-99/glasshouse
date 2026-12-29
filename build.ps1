@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference='Stop'
 $compiler="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $fonts=Join-Path $PSScriptRoot 'Engine\Fonts'
-$src=foreach($folder in 'Engine','App','Countdown','Music','Tests'){
+$src=foreach($folder in 'Engine','App','Countdown','Music','Search','Tests'){
     (Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot $folder) -Filter '*.cs' -File).FullName
 }
 $mediaRefs = & "$PSScriptRoot\Music\References.ps1"

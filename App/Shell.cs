@@ -84,6 +84,7 @@ sealed partial class Shell : ApplicationContext {
     // Open the widgets that were showing last time.
     public void Start(){
         foreach(var slot in slots)if(ReadSlot(slot))SetOpen(slot,true,false);
+        StartSearch();
     }
     // A test creates its own window and only needs the shared services.
     public void Attach(IDesktopWidget widget){slots[0].Window=widget;}
@@ -348,6 +349,8 @@ sealed partial class Shell : ApplicationContext {
         bool available;
         Startup(out available);
         list.Add(new MenuEntry());
+        list.Add(new MenuEntry{Title="Search",Icon=Glyph.Search,Items=SearchMenu,Widest="Ctrl+Alt+Space",
+            Value=delegate{return search==null?"Off":Shortcuts[shortcut];}});
         list.Add(Command("Manage widgets...",Glyph.Widgets,OpenManager));
         list.Add(Command("Settings...",Glyph.Gear,OpenSettings));
         list.Add(new MenuEntry{Title="Start with Windows",Icon=Glyph.Start,Kind=MenuKind.Switch,Enabled=available,
@@ -382,6 +385,7 @@ sealed partial class Shell : ApplicationContext {
         tray.Visible=false;
         if(menu!=null)menu.Close();
         if(manager!=null)manager.Close();
+        StopSearch();
         Lower();
         foreach(var slot in slots)if(slot.Window!=null){
             var old=slot.Window;slot.Window=null;old.Dispose();
@@ -391,6 +395,7 @@ sealed partial class Shell : ApplicationContext {
     protected override void Dispose(bool disposing){
         if(disposing && !disposed){
             disposed=closing=true;
+            StopSearch();
             Wallpaper.Dispose();lowering.Dispose();
             if(beacon!=null)beacon.Dispose();
             if(manager!=null)manager.Dispose();
@@ -411,6 +416,7 @@ sealed partial class Shell : ApplicationContext {
         protected override void SetVisibleCore(bool value){base.SetVisibleCore(false);}
         protected override void WndProc(ref Message m){
             if(shell!=null && !shell.closing && shell.Wallpaper!=null){
+                if(m.Msg==0x312){shell.ToggleSearch();return;}
                 if(m.Msg==0x8123){shell.Summon();return;}
                 if(m.Msg==0x10){shell.Quit();return;}
                 shell.Wallpaper.Notify(m.Msg,m.WParam);

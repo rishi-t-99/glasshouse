@@ -14,22 +14,22 @@ sealed class WidgetManager : GlassPanel {
     readonly Shell shell;
     readonly List<WidgetSlot> slots;
     readonly RectangleF[] areas;
-    readonly int start,settings,done,exit;
+    readonly int find,start,settings,done,exit;
     readonly bool startupAvailable;
     readonly Timer watch=new Timer{Interval=1000};
     bool startup,keyboard;
     int hot=-1,pressed=-1,focused;
     string shown;
 
-    static int HeightFor(int count){return Top0+count*(CardHeight+Gap)+120;}
+    static int HeightFor(int count){return Top0+count*(CardHeight+Gap)+174;}
     public WidgetManager(Shell host,List<WidgetSlot> list,TypeKit fonts,Frost map,float dpi,GlassStyle style,Color accent)
         :base(fonts,map,dpi,style,accent,W,HeightFor(list.Count),23){
         shell=host;slots=list;
         Text=Application.ProductName+" widgets";AccessibleRole=AccessibleRole.Dialog;
         startup=shell.Startup(out startupAvailable);
         int n=slots.Count*PerCard;
-        start=n;settings=n+1;done=n+2;exit=n+3;
-        areas=new RectangleF[n+4];
+        find=n;start=n+1;settings=n+2;done=n+3;exit=n+4;
+        areas=new RectangleF[n+5];
         for(int i=0;i<slots.Count;i++){
             float y=CardTop(i);
             areas[i*PerCard+Toggle]=new RectangleF(20,y,W-40,54);
@@ -37,6 +37,7 @@ sealed class WidgetManager : GlassPanel {
             areas[i*PerCard+Reset]=new RectangleF(182,y+57,120,29);
         }
         float foot=HeightFor(slots.Count);
+        areas[find]=new RectangleF(20,foot-168,W-40,52);
         areas[start]=new RectangleF(20,foot-116,W-40,42);
         areas[settings]=new RectangleF(20,foot-52,104,35);
         areas[done]=new RectangleF(W-108,foot-52,88,35);
@@ -57,7 +58,7 @@ sealed class WidgetManager : GlassPanel {
     string Summary(){
         var text=new System.Text.StringBuilder();
         foreach(var slot in slots)text.Append(slot.Window!=null).Append(StatusOf(slot)).Append('\n');
-        return text.ToString();
+        return text.Append(shell.SearchStatus).ToString();
     }
     public void Reload(){
         shown=Summary();
@@ -80,6 +81,12 @@ sealed class WidgetManager : GlassPanel {
             g.DrawLine(p,x,y,x+8,y+8);g.DrawLine(p,x+8,y,x,y+8);
         }
         for(int i=0;i<slots.Count;i++)Card(g,i);
+        var line=areas[find];
+        if(hot==find)Fill(g,line,12,Ink(14));
+        Glyphs.Draw(g,Glyph.Search,42,line.Y+16,19,Ink(215));
+        Label(g,"Search bar",new RectangleF(82,line.Y+5,220,22),13,Ink(250),true);
+        Label(g,shell.SearchStatus,new RectangleF(82,line.Y+26,W-82-75-10,20),12,Ink(196));
+        Pill(g,new RectangleF(W-20-14-41,line.Y+14.5f,41,23),shell.SearchOn);
         var row=areas[start];
         if(hot==start)Fill(g,row,12,Ink(14));
         Glyphs.Draw(g,Glyph.Start,42,row.Y+12,18,Ink(startupAvailable?215:120));
@@ -89,7 +96,7 @@ sealed class WidgetManager : GlassPanel {
         Button(g,settings,"Settings...",Glyph.None);
         Button(g,done,"Done",Glyph.None);
         if(keyboard && focused>=0){
-            var box=areas[focused];box.Inflate(2,2);Outline(g,box,focused==exit?16:focused%PerCard==Toggle && focused<start?Corner:12,Emphasis,1.5f);
+            var box=areas[focused];box.Inflate(2,2);Outline(g,box,focused==exit?16:focused%PerCard==Toggle && focused<find?Corner:12,Emphasis,1.5f);
         }
     }
     void Card(Graphics g,int i){
@@ -111,7 +118,7 @@ sealed class WidgetManager : GlassPanel {
         var box=areas[i];
         bool enabled=EnabledAt(i),primary=i==done;
         if(primary)Fill(g,box,12,Emphasis);
-        if(enabled)Fill(g,box,i<start?10:12,Ink(pressed==i?34:hot==i?27:i==settings?14:17));
+        if(enabled)Fill(g,box,i<find?10:12,Ink(pressed==i?34:hot==i?27:i==settings?14:17));
         var ink=primary?(Light?Color.White:Color.FromArgb(17,37,64)):Ink(enabled?250:Contrast.MinimumInk);
         if(icon!=Glyph.None){
             Glyphs.Draw(g,icon,box.X+17,box.Y+7,15,enabled?ink:Ink(110));
@@ -128,6 +135,7 @@ sealed class WidgetManager : GlassPanel {
         if(i<0 || !EnabledAt(i))return;
         if(i==done || i==exit){Close();return;}
         if(i==settings){Close();shell.OpenSettings();return;}
+        if(i==find){shell.EnableSearch(!shell.SearchOn);return;}
         if(i==start){
             shell.ToggleStartup();Reload();return;
         }
@@ -140,6 +148,7 @@ sealed class WidgetManager : GlassPanel {
         if(!IsDisposed)Activate();
     }
     string Describe(int i){
+        if(i==find)return "Search bar, "+(shell.SearchOn?"on, ":"off, ")+shell.SearchStatus;
         if(i==start)return "Start with Windows, "+(startup?"on":"off");
         if(i==settings)return "Settings";
         if(i==done || i==exit)return "Close";

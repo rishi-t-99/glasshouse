@@ -166,6 +166,7 @@ static class Verify {
             using(var fonts=new TypeKit()){Cycles(fonts);MusicChecks.FooterTests(fonts);}
             return;
         }
+        if(args.Length==1 && args[0]=="--search"){SearchTests.Run();return;}
         if(args.Length==1 && args[0]=="--labels"){MusicChecks.Labels();return;}
         if(args.Length==1 && args[0]=="--music-style"){
             using(var fonts=new TypeKit())MusicChecks.MusicStyle(fonts);

@@ -23,7 +23,7 @@ public abstract class GlassPanel : Form {
         RefreshWallpaper();
     }
     readonly Stopwatch opening=new Stopwatch();
-    readonly int logicalHeight;
+    int logicalHeight;
     readonly int logicalWidth;
     readonly float radius;
     protected readonly float ScaleFactor;
@@ -74,6 +74,17 @@ public abstract class GlassPanel : Form {
         TopMost=true;AutoScaleMode=AutoScaleMode.None;StartPosition=FormStartPosition.Manual;
         ClientSize=new Size(Px(w+GlassCard.P*2),Px(h+GlassCard.P*2));
         frames=new DisplayFrames(this,Pulse);
+    }
+    // Grow or shrink in place. The top edge stays where it is.
+    protected void SetHeight(int height){
+        if(height==logicalHeight || disposed)return;
+        logicalHeight=height;
+        painting=true;
+        try{ClientSize=new Size(Width,Px(height+GlassCard.P*2));}finally{painting=false;}
+        if(background!=null){background.Dispose();controls.Dispose();background=controls=null;}
+        if(surface!=null){surface.Dispose();surface=new Surface(Width,Height);}
+        lens=null;fill.Stop();opening.Stop();
+        if(showing)PaintPanel(true);
     }
     protected virtual bool NativeInputs {get{return false;}}
     protected override CreateParams CreateParams {

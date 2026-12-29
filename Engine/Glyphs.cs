@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 
 namespace Glasshouse.Rendering {
 
-public enum Glyph {None,Plus,Edit,Clock,Repeat,Music,Text,Layers,Hide,Widgets,Gear,Power,Source,Sliders,Reset,Hourglass,Find,Start}
+public enum Glyph {None,Plus,Edit,Clock,Repeat,Music,Text,Layers,Hide,Widgets,Gear,Power,Source,Sliders,Reset,Hourglass,Find,Start,Search,File,Folder,Sum}
 
 // Line icons on a 24 unit grid, drawn as strokes so they stay sharp at any scale.
 public static class Glyphs {
@@ -72,6 +72,10 @@ public static class Glyphs {
                 Line(g,p,5.5f,3,18.5f,3);Line(g,p,5.5f,21,18.5f,21);
                 Line(g,p,7.5f,3,7.5f,7,12,12,16.5f,7,16.5f,3);Line(g,p,7.5f,21,7.5f,17,12,12,16.5f,17,16.5f,21);break;
             case Glyph.Find:Ring(g,p,12,12,6);Line(g,p,12,2.5f,12,6);Line(g,p,12,18,12,21.5f);Line(g,p,2.5f,12,6,12);Line(g,p,18,12,21.5f,12);break;
+            case Glyph.Search:Ring(g,p,10.5f,10.5f,7);Line(g,p,15.7f,15.7f,21,21);break;
+            case Glyph.File:Loop(g,p,5,3,14,3,19,8,19,21,5,21);Line(g,p,14,3,14,8,19,8);break;
+            case Glyph.Folder:Loop(g,p,3,5.5f,9.5f,5.5f,11.5f,8,21,8,21,19,3,19);break;
+            case Glyph.Sum:Line(g,p,5,9,19,9);Line(g,p,5,15,19,15);break;
             case Glyph.Start:Box(g,p,3,4,18,13,2.5f);Line(g,p,8,21,16,21);Line(g,p,12,17,12,21);break;
         }
     }
