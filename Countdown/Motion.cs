@@ -11,12 +11,12 @@ using System.Windows.Forms;
 
 sealed partial class Widget {
     const double RollMs=VerticalRoll.Duration,FadeMs=520;
-    readonly PageMotion pages=new PageMotion(Face.W);
+    readonly PageMotion pages=new PageMotion();
     readonly Dictionary<int,Bitmap> neighbors=new Dictionary<int,Bitmap>();
     readonly Dictionary<Rectangle,char> previousCells=new Dictionary<Rectangle,char>();
     readonly List<Rectangle> changedCells=new List<Rectangle>();
     readonly DisplayFrames display;
-    PagePixels strip;
+    LiquidPages strip;
     Func<int,double,Bitmap> pageSource;
     Bitmap oldDigits,rollingPage,oldGlass,pressedGlass;
     bool fading,rolling;
@@ -159,10 +159,10 @@ sealed partial class Widget {
     void DrawPages(Graphics g,double ms){
         var save=g.Save();
         try{
-            face.ClipPages(g,hover,pages.GlassZoom(ms));
-            if(strip==null)strip=new PagePixels(face.Frame.Size);
+            face.ClipGlass(g,pages.GlassZoom(ms));
+            if(strip==null)strip=new LiquidPages(face.Frame.Size,face.Scale);
             if(pageSource==null)pageSource=PageAt;
-            strip.DrawSlide(g,pages,ms,face.PageWidth,pageSource);
+            strip.Draw(g,pages.At(ms),slot=>pageSource(slot,ms),face.Light,face.Fixed(hover));
         }finally{g.Restore(save);}
     }
     // A normal second changes only a few small rectangles. Restore the

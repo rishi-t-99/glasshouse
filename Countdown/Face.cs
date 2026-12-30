@@ -159,13 +159,10 @@ sealed class Face:GlassCard {
         }
         Compose(false);
     }
-    public void ClipPages(Graphics g,bool hover,float zoom=1){
-        // Glyphs stay in the vertically padded band, away from the corner arcs.
-        // A rectangular region keeps GDI+ on its fast clip path during a slide.
-        int edge=Px(P+3+W*(1-zoom)*.5f);
-        g.SetClip(new Rectangle(edge,Px(P+8),Frame.Width-2*edge,Frame.Height-2*Px(P+8)));
-        g.ExcludeClip(new Rectangle(Px(P+212),Px(P+117),Px(124),Px(43)));
-        if(hover)g.ExcludeClip(new Rectangle(Px(P+237),Px(P),Px(99),Px(52)));
+    // The page dots, and the tools shown on hover, stay put while pages change.
+    public RectangleF[] Fixed(bool hover){
+        var dots=new RectangleF(P+219,P+121,124,60);
+        return hover?new[]{dots,new RectangleF(P+241,0,120,P+48)}:new[]{dots};
     }
     public override void Dispose(){format.Dispose();base.Dispose();}
 }

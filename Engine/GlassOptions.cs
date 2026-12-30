@@ -147,6 +147,65 @@ public sealed class GlassOptions : GlassPanel {
             g.DrawLine(p,x,y,x+8,y+8);g.DrawLine(p,x+8,y,x,y+8);
         }
         Segment(g,Appearance,tab,TabNames);
+        if(Turning)DrawTurn(g);else DrawPage(g);
+        Hairline(g,Edge,Foot,W-Edge);
+        Button(g,Reset,"Reset defaults");Button(g,Cancel,"Cancel");Button(g,Apply,"Apply");
+        if(keyboard || focused==Number){
+            var box=areas[focused];box.Inflate(2,2);Outline(g,box,14,Emphasis,1.5f);
+        }
+    }
+    // Changing page. Old pages are kept as pictures and the new one stays live.
+    const int PageTop=Head-14;
+    readonly PageMotion turn=new PageMotion();
+    readonly System.Diagnostics.Stopwatch turning=new System.Diagnostics.Stopwatch();
+    readonly System.Collections.Generic.Dictionary<int,Bitmap> leaves=new System.Collections.Generic.Dictionary<int,Bitmap>();
+    LiquidPages liquid;
+    // The speed setting stretches time rather than the movement itself.
+    double TurnTime {get{return turning.Elapsed.TotalMilliseconds*PageMotion.Duration/GlassMorph.Timed((int)PageMotion.Duration);}}
+    bool Turning {get{return turn.Active;}}
+    protected override bool InnerMotion {get{return turn.Active || Array.Exists(pills,pill=>pill!=null && pill.Moving);}}
+    Bitmap Leaf(int slot){
+        Bitmap page;
+        if(!leaves.TryGetValue(slot,out page)){
+            page=new Bitmap(Width,Px(Foot-PageTop),System.Drawing.Imaging.PixelFormat.Format32bppPArgb);leaves[slot]=page;
+        }
+        return page;
+    }
+    void PaintLeaf(int slot){
+        using(var layer=Graphics.FromImage(Leaf(slot))){
+            layer.Clear(Color.Transparent);
+            layer.ScaleTransform(ScaleFactor,ScaleFactor);layer.TranslateTransform(GlassCard.P,-PageTop);
+            layer.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            layer.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAlias;
+            DrawPage(layer);
+        }
+    }
+    void OpenTab(int next){
+        bool animate=Animates && next!=tab;
+        if(animate){
+            if(!turn.Active){DropLeaves();turning.Restart();}
+            PaintLeaf(turn.Target);
+            turn.Step(Array.IndexOf(Tabs,next)>Array.IndexOf(Tabs,tab)?1:-1,TurnTime);
+        }
+        // Rows on another page are not the same row, so nothing glides between them.
+        for(int i=1;i<pills.Length;i++)if(pills[i]!=null)pills[i].Forget();
+        tab=next;hot=-1;LayoutControls();
+    }
+    void DropLeaves(){
+        foreach(var page in leaves.Values)page.Dispose();
+        leaves.Clear();turn.Reset();turning.Reset();
+    }
+    void DrawTurn(Graphics g){
+        double ms=TurnTime;
+        if(turn.Finished(ms) || !Animates){DropLeaves();DrawPage(g);return;}
+        PaintLeaf(turn.Target);
+        if(liquid==null)liquid=new LiquidPages(Leaf(turn.Target).Size,ScaleFactor);
+        var saved=g.Save();g.ResetTransform();g.TranslateTransform(0,Px(GlassCard.P+PageTop));
+        liquid.Draw(g,turn.At(ms),Leaf,Light);
+        g.Restore(saved);
+        RequestInner();
+    }
+    void DrawPage(Graphics g){
         if(tab==Appearance){
             Line(g,"Theme",Head,Value.Auto?"Follows wallpaper":"");
             Segment(g,Auto,Value.Auto?Auto:Value.Light?Day:Night,"Auto","Light","Dark");
@@ -196,11 +255,6 @@ public sealed class GlassOptions : GlassPanel {
             Segment(g,Normal,value.Top?TopLayer:value.Normal?Normal:Desk,"Normal","Desktop only","Always on top");
             Hint(g,value.Top?"Keep the widgets above other windows.":value.Normal?"Allow other windows to cover the widgets.":"Keep the widgets behind other windows.",378);
         }
-        Hairline(g,Edge,Foot,W-Edge);
-        Button(g,Reset,"Reset defaults");Button(g,Cancel,"Cancel");Button(g,Apply,"Apply");
-        if(keyboard || focused==Number){
-            var box=areas[focused];box.Inflate(2,2);Outline(g,box,14,Emphasis,1.5f);
-        }
     }
     void Colours(Graphics g){
         Label(g,"Accent colour",new RectangleF(Edge,190,130,20),13,Ink(250),true);
@@ -248,14 +302,39 @@ public sealed class GlassOptions : GlassPanel {
     void Segment(Graphics g,int start,int selected,params string[] labels){
         var first=areas[start];
         Fill(g,new RectangleF(first.X,first.Y,W-Edge-first.X,first.Height),12,Color.FromArgb(Light?25:55,0,0,0));
+        var pill=pills[start]??(pills[start]=new LiquidPill());
+        if(selected<0)pill.Forget();
+        else{
+            var place=areas[selected];place.Inflate(-3,-3);
+            pill.Place(place,Animates && !(Turning && start!=Appearance));
+            // The frosted pill clears as it lifts.
+            float rest=1-pill.Lift;var at=pill.Box;
+            Fill(g,at,9,Color.FromArgb((int)((Light?218:40)*rest),Color.White));
+            Outline(g,at,9,Color.FromArgb((int)(60*rest),Color.White),.8f);
+        }
+        if(pill.Moving){
+            var strip=new RectangleF(first.X-14,first.Y-14,W-Edge-first.X+28,first.Height+28);
+            pill.Draw(g,strip,ScaleFactor,Light,layer=>Names(layer,start,Nearest(start,labels.Length,pill.Box),labels));
+            RequestInner();
+        }else Names(g,start,selected,labels);
+    }
+    readonly LiquidPill[] pills=new LiquidPill[61];
+    int Item(int start,int n){return start==Appearance?Tabs[n]:start+n;}
+    // The name under the drop is the bold one while it moves.
+    int Nearest(int start,int count,RectangleF box){
+        int best=0;float least=Single.MaxValue;
+        for(int n=0;n<count;n++){
+            var area=areas[Item(start,n)];float away=Math.Abs(area.X+area.Width/2-box.X-box.Width/2);
+            if(away<least){least=away;best=Item(start,n);}
+        }
+        return best;
+    }
+    void Names(Graphics g,int start,int selected,string[] labels){
         for(int n=0;n<labels.Length;n++){
-            int i=start==Appearance?Tabs[n]:start+n;
+            int i=Item(start,n);
             var box=areas[i];box.Inflate(-3,-3);
             bool current=i==selected;
-            if(current){
-                Fill(g,box,9,Color.FromArgb(Light?218:40,Color.White));
-                Outline(g,box,9,Color.FromArgb(60,Color.White),.8f);
-            }else if(hot==i)Fill(g,box,9,Ink(22));
+            if(!current && hot==i)Fill(g,box,9,Ink(22));
             Label(g,labels[n],box,12.5f,Ink(current?255:hot==i?236:218),current,StringAlignment.Center);
         }
     }
@@ -330,7 +409,7 @@ public sealed class GlassOptions : GlassPanel {
         if(i>=Period && i<Return)value.SwitchSeconds=Preferences.SwitchChoices[i-Period];
         if(i==HideEmpty)value.HideEmpty=!value.HideEmpty;
         if(i>=Always && i<=Off)value.Marquee=i-Always;
-        if(Array.IndexOf(Tabs,i)>=0){tab=i;focused=i;LayoutControls();PaintPanel();return;}
+        if(Array.IndexOf(Tabs,i)>=0){OpenTab(i);focused=i;PaintPanel();return;}
         if(i==Reset){value=Preferences.Default;typed="";}
         if(i>=Auto && i<=Night)value.Style=new GlassStyle(i==Day,Value.Level,Value.Percent,i==Auto);
         if(i==Colour)value.Accent=0;
@@ -430,7 +509,11 @@ public sealed class GlassOptions : GlassPanel {
         return HandleKey(keyData)||base.ProcessCmdKey(ref msg,keyData);
     }
     protected override void Dispose(bool disposing){
-        if(disposing)pending.Dispose();
+        if(disposing){
+            pending.Dispose();DropLeaves();
+            if(liquid!=null){liquid.Dispose();liquid=null;}
+            foreach(var pill in pills)if(pill!=null)pill.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

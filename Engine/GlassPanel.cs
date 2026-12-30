@@ -47,6 +47,7 @@ public abstract class GlassPanel : Form {
         return 1.008f-.008f*(float)(u*u*(3-2*u));
     }
     protected virtual bool InnerMotion {get{return false;}}
+    protected bool Animates {get{return showing && !NativeInputs && Desktop.Animations;}}
     protected void RequestInner(){if(showing)frames.Request();}
     void Pulse(){
         if(!showing||disposed)return;

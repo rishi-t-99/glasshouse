@@ -12,12 +12,12 @@ Local Windows build, 22 December 2026. The pre-change commit is `3a72a4d` on the
 | --- | --- | --- |
 | Save a commit first | Done | Saved all source, assets, font, tests and build scripts before editing. |
 | Preserve existing events and preferences | Done | No live profile writes. A temporary legacy profile reopened with the saved event and scale. The reader supports both nine-field and extended settings. |
-| Keep Countdown behaviour | Done | Existing day and live views, digit rolling, partial second updates, event editing, alarms, snapping and Windows positioning remain. Paging now takes 550 ms instead of 500 ms. Long titles now follow the shared text preference. |
+| Keep Countdown behaviour | Done | Existing day and live views, digit rolling, partial second updates, event editing, alarms, snapping and Windows positioning remain. Paging takes 720 ms. Long titles now follow the shared text preference. |
 | Maintain performance | Partly done | Idle stayed at zero in the measured day view. Live CPU increased in the tests below. Hardware player load remains unverified. |
 | Corner radius, padding, shadows and rim | Done | Same GlassCard and Lens at every scale. Medium uses 31 px corners and 23 px padding. Both silhouettes were compared in the render tests. |
 | Text, weights, opacity, icon sizes and stroke | Done | WidgetKit and TypeKit supply shared Inter title, body, caption, secondary ink, icon and pager metrics. Role-specific differences are listed below. |
 | Pager, dots, fading arrows, hit areas, hover and keys | Done | A single Pager draws, hit-tests and maps Left/Right and Page Up/Down. Five visible dots maximum. The same 165 ms reversible reveal drives both pagers. Click a Countdown pager control to give it keyboard focus without activating on drag. |
-| Spring, 96% content size, 8 px overshoot and one recoil | Done | Both use PageMotion and PagePixels. The 550 ms trajectory peaks at 396 ms and recoils 1.2 px at 489.5 ms. Glass shrinks to 98.5% around a fixed wallpaper sample. |
+| Liquid paging | Done | Both use PageMotion and LiquidPages. A glass drop glides across for 720 ms, bends the text under it and never bounces. Glass shrinks to 98.5% around a fixed wallpaper sample. |
 | Reverse, rapid input and reduced motion | Done | Mirrored motion, uninterrupted position and velocity, repeated input, a 100-skip burst, instant settling and bounded art retention passed. |
 | Shared hover, marquee, empty state and focus | Done | Shared fades, masked 24 px/s text with a 1.5 s lead-in, 0.9 s end hold and two-em gap. Delays use a timer. Short lines stay still. Shared two-line empty view and keyboard outline. |
 | Shared menu entries and settings | Done | Both menus use the same builder for settings, text, lock, layer, startup, Music visibility and quit. Both open the same Appearance, Motion, Behaviour and Widgets sections. Keyboard and persistence tests passed. |

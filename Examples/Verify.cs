@@ -10,23 +10,19 @@ static class Verify {
         if(!pass)throw new InvalidOperationException(check);
     }
     static void Slide(){
-        Require(PageMotion.Duration==550,"Duration");
-        foreach(int width in new[]{180,336,540}){
-            var next=new PageMotion(width);
-            var previous=new PageMotion(width);
-            next.Step(1,0);previous.Step(-1,0);
-            for(int i=1;i<=550;i++){
-                Require(Math.Abs(next.At(i)+previous.At(i))<1e-7,"mirrored slide");
-                if(i<=396)Require(next.At(i)>next.At(i-1),"continuous slide");
-            }
-            Require(Math.Abs((next.At(396)-1)*width-8)<.0001,"overshoot");
-            Require(Math.Abs((next.At(489.5)-1)*width+1.2)<.0001,"recoil");
-            Require(next.Finished(550) && next.At(550)==1 && next.Press(550)==0,"settling");
-            Require(Math.Abs(next.Press(115.5)-1)<.0001,"compression");
-            double position=next.At(211),velocity=(position-next.At(210.99))*100;
-            next.Step(-1,211);
-            Require(next.At(211)==position && Math.Abs((next.At(211.01)-position)*100-velocity)<.0001,"retargeting");
+        const double end=PageMotion.Duration;
+        var next=new PageMotion();
+        var previous=new PageMotion();
+        next.Step(1,0);previous.Step(-1,0);
+        for(int i=1;i<=end;i++){
+            Require(Math.Abs(next.At(i)+previous.At(i))<1e-7,"mirrored slide");
+            Require(next.At(i)>next.At(i-1) && next.At(i)<=1,"continuous slide that never bounces");
         }
+        Require(next.Finished(end) && next.At(end)==1 && next.Press(end)==0,"settling");
+        Require(Math.Abs(next.Press(end*.21)-1)<.0001,"compression");
+        double position=next.At(211),velocity=(position-next.At(210.99))*100;
+        next.Step(-1,211);
+        Require(next.At(211)==position && Math.Abs((next.At(211.01)-position)*100-velocity)<.0001,"retargeting");
     }
     static void Profiles(){
         string root=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"Glasshouse-"+Guid.NewGuid().ToString("N"));
@@ -194,18 +190,18 @@ static class Verify {
             Tests.CheckGlass(fonts);
             ContrastTests.Run(fonts);
             using(var card=new Face(fonts,1.25f))
-            using(var strip=new PagePixels(card.Frame.Size))
+            using(var strip=new LiquidPages(card.Frame.Size,card.Scale))
             using(var panel=new Bitmap(card.Frame.Width,card.Frame.Height,PixelFormat.Format32bppPArgb))
             {
                 var sample=Settings.Sample();
                 card.Glass(null,Rectangle.Empty,Point.Empty,sample.Current());
                 card.Draw(sample,Countdown.Now,false);
-                var motion=new PageMotion(Face.W);
+                var motion=new PageMotion();
                 motion.Step(1,0);
-                for(int i=0;i<=550;i+=5){
+                for(int i=0;i<=PageMotion.Duration;i+=5){
                     card.PressGlass(panel,1-.015f*(float)motion.Press(i));
                     using(var g=Graphics.FromImage(panel))
-                        strip.DrawSlide(g,motion,i,card.PageWidth,delegate{return card.Content;});
+                        strip.Draw(g,motion.At(i),delegate{return card.Content;},card.Light);
                 }
                 for(int x=0;x<panel.Width;x+=3)for(int y=0;y<panel.Height;y+=3)
                     if(panel.GetPixel(x,y)!=card.Frame.GetPixel(x,y))
@@ -213,6 +209,6 @@ static class Verify {
             }
         }
         Preview.Make();
-        Console.WriteLine("Profile compatibility, 550 ms motion, layer rendering, partial redraws, cached glass and contrast passed.");
+        Console.WriteLine("Profile compatibility, page motion, layer rendering, partial redraws, cached glass and contrast passed.");
     }
 }

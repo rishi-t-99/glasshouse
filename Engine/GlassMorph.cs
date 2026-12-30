@@ -19,7 +19,7 @@ public sealed class GlassMorph {
     const int Appear=560,Vanish=400;
     static readonly float[] Pace={1.6f,1,.62f};
     public static int Speed=1;
-    static int Timed(int milliseconds){return (int)(milliseconds*Pace[Speed]);}
+    internal static int Timed(int milliseconds){return (int)(milliseconds*Pace[Speed]);}
     public static int Leaving {get{return Timed(Vanish);}}
     const float Band=20;
     readonly Stopwatch watch=new Stopwatch();
@@ -221,26 +221,13 @@ public sealed class GlassMorph {
         });
         var lanes=new[]{red,green,blue};
         Parallel.For(0,3,lane=>{
-            for(int pass=0;pass<2;pass++){Box(lanes[lane],0,spare,lane*n,hw,hh,radius);Box(spare,lane*n,lanes[lane],0,hh,hw,radius);}
+            for(int pass=0;pass<2;pass++){Pixels.Box(lanes[lane],0,spare,lane*n,hw,hh,radius);Pixels.Box(spare,lane*n,lanes[lane],0,hh,hw,radius);}
         });
     }
     void Add(int i,ref int r,ref int g,ref int b){
         int f=front[i],k=glass[i];
         if((k>>24&255)<250)return;
         r+=((f>>16)&255)-((k>>16)&255);g+=((f>>8)&255)-((k>>8)&255);b+=(f&255)-(k&255);
-    }
-    // Averages along each row and writes it as a column, so two calls restore the layout.
-    static void Box(int[] from,int start,int[] to,int offset,int w,int h,int r){
-        int n=2*r+1;
-        for(int y=0;y<h;y++){
-            int row=start+y*w,sum=0;
-            for(int x=-r;x<=r;x++)if(x>=0 && x<w)sum+=from[row+x];
-            for(int x=0,at=offset+y;x<w;x++,at+=h){
-                to[at]=sum/n;
-                if(x+r+1<w)sum+=from[row+x+r+1];
-                if(x-r>=0)sum-=from[row+x-r];
-            }
-        }
     }
 }
 }

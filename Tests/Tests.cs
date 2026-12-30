@@ -299,15 +299,14 @@ sealed partial class Widget {
         bool original=animateEnabled;
         StopAnimation();alarm.Stop();
         MotionPreference(true);
-        var path=new PageMotion(Face.W);
+        var path=new PageMotion();
         path.Step(1,0);
-        VerifyMotion(path.At(80)<.1 && path.At(240)>.1 && path.At(PageMotion.Duration)==1,"ease and endpoint");
-        VerifyMotion(Math.Abs((path.At(PageMotion.Duration*.72)-1)*Face.W-8)<.001 && path.At(PageMotion.Duration*.89)<1,"8 px peak, one recoil");
+        VerifyMotion(path.At(20)<.05 && path.At(360)>.8 && path.At(PageMotion.Duration)==1,"ease and endpoint");
         VerifyMotion(Math.Abs(path.Press(PageMotion.Duration*.21)-1)<.0001 && path.Press(PageMotion.Duration)==0,"pressure envelope");
-        var reverse=new PageMotion(Face.W);reverse.Step(-1,0);
+        var reverse=new PageMotion();reverse.Step(-1,0);
         for(int i=1;i<=PageMotion.Duration;i++){
             VerifyMotion(Math.Abs(path.At(i)+reverse.At(i))<1e-6,"mirrored trajectory");
-            if(i<=PageMotion.Duration*.72)VerifyMotion(path.At(i)>path.At(i-1),"continuous advance");
+            VerifyMotion(path.At(i)>path.At(i-1) && path.At(i)<=1,"continuous advance without a bounce");
         }
         using(var scaled=LayerBitmap()){
             face.PressGlass(scaled,.985f);

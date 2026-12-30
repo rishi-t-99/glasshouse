@@ -67,23 +67,21 @@ public sealed class DisplayFrames {
 // Logical pages are unwrapped. At the ends of the list only page lookup wraps,
 // so reversing direction or clicking past the last event cannot jump the track.
 public sealed class PageMotion {
-    public const double Duration=550;
-    readonly double width;
-    public PageMotion(double pageWidth){
-        if(pageWidth<=0)throw new ArgumentOutOfRangeException("pageWidth");
-        width=pageWidth;
-    }
+    public const double Duration=720;
     public int Target{get;private set;}
     public bool Active{get;private set;}
     double start,origin,tangent,compression,carry;
     static double Unit(double t){return Math.Max(0,Math.Min(1,t));}
     static double Smooth(double t){return t*t*(3-2*t);}
     double Phase(double ms){return Unit((ms-start)/Duration);}
-    // One continuous trajectory. The first arc accelerates gradually and meets
-    // the rebound at zero velocity. The two extrema are in logical pixels,
-    // independent of how many events a burst of clicks traverses.
+    // Sets off at once and glides to rest, like something heavy and wet. It has
+    // no bounce, because a page that rebounds feels stiff.
+    public static double Flow(double t,double speed){
+        t=Unit(t);
+        return (1-(1+speed*t)*Math.Exp(-speed*t))/(1-(1+speed)*Math.Exp(-speed));
+    }
+    // A small reveal that overshoots once and can reverse in place.
     public static float Spring(float phase){
-        // Normalized trajectory for a short reveal that can reverse in place.
         return (float)Travel(phase,8.0/336);
     }
     static double Travel(double t,double peak){
@@ -97,9 +95,8 @@ public sealed class PageMotion {
         if(!Active)return Target;
         double t=Phase(ms),delta=Target-origin;
         double u=Math.Max(0,1-t/.72);
-        return origin+(delta==0?0:delta*Travel(t,8/(width*Math.Abs(delta))))+tangent*t*u*u*u;
+        return origin+delta*Flow(t,6.6)+tangent*t*u*u*u;
     }
-    public float Zoom(double ms){return 1-.04f*(float)Press(ms);}
     public float GlassZoom(double ms){return 1-.015f*(float)Press(ms);}
     public double Press(double ms){
         if(!Active)return 0;

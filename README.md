@@ -83,7 +83,7 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 - **Glass effect:** widgets, menus and windows form from a drop of clear glass that bends the wallpaper behind it, and melt away when closed.
 - **Settings:** glass tint and blur, size (Small, Medium, Large, or 75% to 150%), motion (match your display's refresh rate, or cap the frame rate), startup, position lock and window layering.
 - **Snapping:** drag to snap to the top centre or screen corners. Hold Shift to bypass it.
-- Smooth spring animations, tuned for high refresh rate displays.
+- **Liquid pages:** changing event, song or Settings page sends a drop of glass across that bends the text beneath it. The marker behind the chosen tab lifts into glass and glides too.
 
 ## Performance
 

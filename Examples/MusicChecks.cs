@@ -497,8 +497,8 @@ static class MusicChecks {
         using(var view=new MusicCard()){
             Check(view.Current.Title=="Nothing playing","empty state");
             view.Set(new Track("A"),1,0,true);
-            Check(Math.Abs((view.Offset(396)-1)*MusicCard.Width-8)<.01,"overshoot");
-            view.Finish(550);
+            Check(view.Offset(360)>.8 && view.Offset(600)<=1,"glides to rest");
+            view.Finish(PageMotion.Duration);
             view.Set(new Track("B"),-1,600,true);
             Check(view.Offset(700)<0,"previous");
             double before=view.Offset(800);

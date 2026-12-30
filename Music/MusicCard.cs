@@ -126,7 +126,7 @@ namespace Glasshouse.Music {
         public float RailY {get{return ButtonY-25;}}
         public readonly SourceBadge Source=new SourceBadge();
         public const double Duration=PageMotion.Duration;
-        readonly PageMotion motion=new PageMotion(Width);
+        readonly PageMotion motion=new PageMotion();
         readonly Dictionary<int,Track> pages=new Dictionary<int,Track>();
         public Track Current {get{return pages[motion.Target];}}
         Color from,fromAccent;
@@ -377,7 +377,7 @@ namespace Glasshouse.Music {
                     g.FillEllipse(thumb,x-r,y-r,2*r,2*r);
             }
         }
-        PagePixels strip;
+        LiquidPages strip;
         sealed class CachedPage : IDisposable {
             public Track Song;
             public Bitmap Pixels;
@@ -469,11 +469,11 @@ namespace Glasshouse.Music {
                 if(!Sliding)Page(g,card,Current,dim,ink,badge,ms);
                 else{
                     if(strip==null || cache[0].Pixels.Size!=card.Frame.Size){
-                        ClearStrip();strip=new PagePixels(card.Frame.Size);
+                        ClearStrip();strip=new LiquidPages(card.Frame.Size,card.Scale);
                         foreach(var c in cache)c.Pixels=new Bitmap(card.Frame.Width,card.Frame.Height,PixelFormat.Format32bppPArgb);
                     }
                     var saved=g.Save();g.ResetTransform();
-                    strip.DrawSlide(g,motion,ms,card.PageWidth,delegate(int slot,double time){
+                    strip.Draw(g,position,delegate(int slot){
                         Track song;
                         if(!pages.TryGetValue(slot,out song))song=Current;
                         var c=cache[slot&1];
@@ -485,7 +485,7 @@ namespace Glasshouse.Music {
                             Page(canvas,card,song,dim,ink,badge,ms);
                         }
                         return c.Pixels;
-                    });
+                    },card.Light);
                     g.Restore(saved);
                 }
                 if(!Current.Empty){
