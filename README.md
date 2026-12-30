@@ -67,7 +67,7 @@
 ## About The Project
 
 <p align="center">
-  <img src="assets/screenshots/pages.gif" alt="A drop of glass gliding across the countdown widget to change events" width="451">
+  <img src="assets/screenshots/hero.jpg" alt="Clock, music and countdown widgets on a Windows 11 desktop" width="100%">
 </p>
 
 Glasshouse puts countdowns, music controls, a clock with live weather and a fast search bar on your desktop. The widgets pick up the wallpaper behind them and adapt their tint, blur and contrast to match.
@@ -152,13 +152,37 @@ Turn off **Start with Windows** in Settings, quit Glasshouse from the tray and d
 | **Alt+Space** | Open the search bar, once it is turned on |
 | **Right-click** the tray icon | Show or hide widgets, open the widget manager or Settings |
 
+**Widgets**
+
+| Countdown | Music | Clock and weather |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/countdown.png" alt="Countdown widget showing days left" width="280"> | <img src="assets/screenshots/music.png" alt="Music widget with album art and controls" width="280"> | <img src="assets/screenshots/clock.png" alt="Clock widget with the Rings face and the temperature" width="280"> |
+
+**Changing pages**
+
 <p align="center">
-  <img src="assets/screenshots/clock.png" alt="Four of the clock faces: Classic, Rings, Roman and Dots" width="640">
+  <img src="assets/screenshots/pages.gif" alt="A drop of glass gliding across the countdown widget to change events" width="434">
 </p>
 
-| Settings | Countdown (Light) | Countdown (Dark) |
-| :---: | :---: | :---: |
-| <img src="assets/screenshots/settings.png" alt="Glasshouse settings with the accent colour picker" width="280"> | <img src="assets/screenshots/light.png" alt="Approximate countdown, light mode" width="240"> | <img src="assets/screenshots/dark.png" alt="Approximate countdown, dark mode" width="240"> |
+**Search bar**
+
+<p align="center">
+  <img src="assets/screenshots/search.png" alt="Search bar finding an app" width="640">
+</p>
+
+**Settings and widget manager**
+
+<p align="center">
+  <img src="assets/screenshots/settings.gif" alt="Switching between light and dark glass and moving through the Settings pages" width="341">
+  &nbsp;
+  <img src="assets/screenshots/show-hide.gif" alt="Turning the music widget off and on, so it melts away and forms again" width="239">
+</p>
+
+**Clock faces**
+
+<p align="center">
+  <img src="assets/screenshots/clock-faces.png" alt="Four of the clock faces: Classic, Rings, Roman and Dots" width="560">
+</p>
 
 _For settings, data locations and diagnostics, see the [guide](docs/guide.md)._
 
