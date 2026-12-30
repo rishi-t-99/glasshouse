@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Reflection;
 [assembly:AssemblyTitle("Glasshouse")]
 [assembly:AssemblyProduct("Glasshouse")]
-[assembly:AssemblyVersion("2.1.1.0")]
+[assembly:AssemblyVersion("2.2.0.0")]
 
 static class Program {
     [DllImport("user32",CharSet=CharSet.Unicode)]static extern IntPtr FindWindow(string cls,string name);

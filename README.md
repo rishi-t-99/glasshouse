@@ -30,9 +30,7 @@ Glasshouse widgets pick up the wallpaper behind them and adapt their tint, blur 
 
 ## Status
 
-> **Early version.** Glasshouse is in active development, though updates may be slow while I'm busy with exams. Planned: local music playback.
->
-> The clock, weather, app-wide accent colour, and photo and video search are newer than the 2.1.1 download. [Build from source](#build-and-run) to use them until 2.2 is released.
+> **Early version.** Glasshouse works day to day and is still being improved, though updates may be slow while I'm busy with exams. See [what's new in each release](https://github.com/rishi-t-99/glasshouse/releases).
 
 ---
 
@@ -101,12 +99,16 @@ Measured on one machine, so your numbers may differ.
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshots/prev.gif" alt="Glasshouse preview: sliding animation and adaptive glass" width="420" />
+  <img src="assets/screenshots/pages.gif" alt="A drop of glass gliding across the countdown widget to change events" width="451" />
 </p>
 
-| Approximate (Light) | Approximate (Dark) | Settings |
+<p align="center">
+  <img src="assets/screenshots/clock.png" alt="Four of the clock faces: Classic, Rings, Roman and Dots" width="640" />
+</p>
+
+| Settings | Countdown (Light) | Countdown (Dark) |
 | :---: | :---: | :---: |
-| <img src="assets/screenshots/light.png" alt="Approximate countdown, light mode" width="240" /> | <img src="assets/screenshots/dark.png" alt="Approximate countdown, dark mode" width="240" /> | <img src="assets/screenshots/settings.jpg" alt="Glasshouse settings" width="240" /> |
+| <img src="assets/screenshots/settings.png" alt="Glasshouse settings with the accent colour picker" width="280" /> | <img src="assets/screenshots/light.png" alt="Approximate countdown, light mode" width="240" /> | <img src="assets/screenshots/dark.png" alt="Approximate countdown, dark mode" width="240" /> |
 
 ---
 
@@ -126,6 +128,10 @@ Open PowerShell in the repository root and run:
 ```
 
 The build script compiles the app and embeds the icon, the Inter font and the rendering engine into a single executable. No package restore or third party SDK is needed.
+
+### Uninstall
+
+Turn off **Start with Windows** in Settings, quit Glasshouse from the tray and delete `Glasshouse.exe`. To remove your countdowns and settings too, delete `%APPDATA%\Glasshouse`, or `%APPDATA%\Luma` if you upgraded from an early version.
 
 ---
 
