@@ -56,6 +56,19 @@ static class Matcher {
         }
         return bits;
     }
+    public static bool IsShortcut(string name){
+        return name.Length>4 && (name.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase) || name.EndsWith(".url",StringComparison.OrdinalIgnoreCase));
+    }
+    // Files that programs keep for themselves. Typing the ending asks for them.
+    static readonly HashSet<string> support=new HashSet<string>(StringComparer.OrdinalIgnoreCase){
+        "ini","dll","cfg","dat","log","tmp","bak","sys","pdb","manifest","cache"};
+    public static bool IsSupport(string name,string[] words){
+        int dot=name.LastIndexOf('.');
+        if(dot<=0 || !support.Contains(name.Substring(dot+1)))return false;
+        string ending=name.Substring(dot+1);
+        foreach(string word in words)if(String.Equals(word.TrimStart('.'),ending,StringComparison.OrdinalIgnoreCase) || word.EndsWith("."+ending,StringComparison.OrdinalIgnoreCase))return false;
+        return true;
+    }
     static bool Starts(string name,int i){
         if(i==0)return true;
         char before=name[i-1],here=name[i];

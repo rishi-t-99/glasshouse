@@ -15,6 +15,7 @@ sealed class SearchResult {
     public string Title,Detail,Target;
     public ResultKind Kind;
     public MediaKind Media;
+    public bool Shortcut;
     public Glyph Icon;
     public Action Run;
     internal double Score;
@@ -33,6 +34,8 @@ sealed class SearchService : IDisposable {
     readonly Queue<KeyValuePair<string,bool>> wanted=new Queue<KeyValuePair<string,bool>>();
     readonly AutoResetEvent wake=new AutoResetEvent(false);
     volatile List<InstalledApp> apps=new List<InstalledApp>();
+    volatile HashSet<string> appNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<string> desktops=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     volatile bool disposed,refresh=true;
     volatile int version;
     public event Action IconReady;
@@ -42,6 +45,8 @@ sealed class SearchService : IDisposable {
     public SearchService(string folder,string home,IEnumerable<string> extra,Func<List<SearchResult>> actions,IEnumerable<string> drives=null){
         usageFile=Path.Combine(folder,"search-opened.txt");commands=actions;
         LoadUsage();
+        foreach(string path in new[]{Path.Combine(home,"Desktop"),Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory)})desktops.Add(path);
         files=new FileIndex(home,extra,drives);
         // Shell objects are created and used on one thread.
         var thread=new Thread(Work){IsBackground=true,Name="Glasshouse apps and icons"};
@@ -55,7 +60,7 @@ sealed class SearchService : IDisposable {
     readonly System.Diagnostics.Stopwatch listed=new System.Diagnostics.Stopwatch();
     void Work(){
         while(!disposed){
-            if(refresh){refresh=false;var next=Shell32.Apps();if(next.Count>0)apps=next;listed.Restart();}
+            if(refresh){refresh=false;var next=Shell32.Apps();if(next.Count>0)List(next);listed.Restart();}
             string path=null;bool picture=false;
             lock(icons)if(wanted.Count>0){var next=wanted.Dequeue();path=next.Key;picture=next.Value;}
             if(path==null){wake.WaitOne();continue;}
@@ -87,6 +92,12 @@ sealed class SearchService : IDisposable {
             if(image==null)return false;
             draw(image);return true;
         }
+    }
+
+    internal void List(List<InstalledApp> next){
+        var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var app in next)names.Add(app.Name);
+        appNames=names;apps=next;
     }
 
     // Only the newest query matters. Older ones stop early and stay silent.
@@ -138,7 +149,7 @@ sealed class SearchService : IDisposable {
         return stale()?null:best;
     }
     void Look(KeyValuePair<string,FileEntry[]> folder,string[] words,ulong[] needed,MediaKind[] asked,bool fuzzy,List<SearchResult> best){
-        string parent=Path.GetFileName(folder.Key);
+        string parent=Path.GetFileName(folder.Key);bool desktop=desktops.Contains(folder.Key);var known=appNames;
         // Words the folder's own name can satisfy must not rule out its files.
         ulong common=0,around=words.Length>1?Matcher.Letters(parent):0;
         if(!fuzzy)foreach(ulong word in needed)if((word&~around)!=0)common|=word;
@@ -146,10 +157,18 @@ sealed class SearchService : IDisposable {
             if((common&~item.Letters)!=0)continue;
             int score=Matcher.Score(item.Name,parent,words,fuzzy,asked,item.Kind);
             if(score==0)continue;
-            double total=score+Recent(item.Written)+(item.Folder?4:0)-Math.Min(8,item.Name.Length/12.0);
+            string title=item.Name;
+            bool shortcut=!item.Folder && Matcher.IsShortcut(title);
+            if(shortcut){
+                // Windows hides this ending too. An installed app is already listed once.
+                title=title.Substring(0,title.Length-4);
+                if(known.Contains(title))continue;
+            }
+            // Something on the desktop was put there to be opened, so it ranks with apps.
+            double total=score+Recent(item.Written)+(item.Folder?4:shortcut && desktop?45:Matcher.IsSupport(item.Name,words)?-30:0)-Math.Min(8,item.Name.Length/12.0);
             // Skip building a path that cannot make the list. 35 is the most past use can add.
             if(best.Count==Shown && total+35<best[Shown-1].Score)continue;
-            Offer(best,new SearchResult{Title=item.Name,Detail=folder.Key,Target=folder.Key.TrimEnd('\\')+"\\"+item.Name,
+            Offer(best,new SearchResult{Title=title,Shortcut=shortcut,Detail=folder.Key,Target=folder.Key.TrimEnd('\\')+"\\"+item.Name,
                 Kind=item.Folder?ResultKind.Folder:ResultKind.File,Media=item.Kind,Score=total,Written=item.Written});
         }
     }

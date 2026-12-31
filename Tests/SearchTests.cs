@@ -48,6 +48,14 @@ static class SearchTests {
                 Require(find("photos")[0].Title=="IMG_0042.jpg" || find("photos").Exists(x=>x.Title=="IMG_0042.jpg"),"photos by type");
                 Require(find("goa video")[0].Title=="Goa trip.mp4" && find("goa video")[0].Media==MediaKind.Video,"name with type");
                 Require(find("videos").Exists(x=>x.Title=="Goa trip.mp4") && !find("videos").Exists(x=>x.Title=="Goa notes.txt"),"videos by type");
+                string game=home+@"\Games\Night Train";
+                make(game+@"\Night Train.exe");make(game+@"\Night Train.ini");make(home+@"\Desktop\Night Train.lnk");make(home+@"\Desktop\Player.url");
+                Until(delegate{return find("night train").Count==4 && find("player").Count==1;},"a game with a shortcut");
+                var ride=find("night train");
+                Require(ride[0].Title=="Night Train" && ride[0].Shortcut && ride[0].Target.EndsWith(".lnk"),"desktop shortcut first, without its ending");
+                Require(ride[3].Title=="Night Train.ini" && find("night ini")[0].Title=="Night Train.ini","support files last unless asked for");
+                service.List(new List<InstalledApp>{new InstalledApp{Name="Player",Id="player"}});
+                Require(find("player").Count==0 && service.Search("player",null,delegate{return false;}).Count==1,"an installed app is listed once");
                 string second=find("dsdv pdf")[1].Target;
                 for(int i=0;i<4;i++)service.Opened(second);
                 Require(find("dsdv pdf")[0].Target==second,"learn what is opened");
