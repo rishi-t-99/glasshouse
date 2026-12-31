@@ -490,6 +490,9 @@ namespace Glasshouse.Music {
                 }
                 if(!Current.Empty){
                     float visibility=Sliding?Ease((Math.Abs(position-Math.Round(position))-.28)/-.24):1;
+                    // The same soft disc as the playback buttons, since this opens the player.
+                    if(Source.Reveal>0)using(var disc=new SolidBrush(Color.FromArgb((int)(28*Source.Reveal*visibility),ink)))
+                        g.FillEllipse(disc,Right-WidgetKit.Icon/2-10.5f,SourceY-10.5f,21,21);
                     Source.Paint(g,card,Right,SourceY,visibility);
                     if(focus==SourceControl)WidgetKit.Focus(g,ink,Right-19,SourceY-12,24,24);
                     Progress(g,card,Accent(ms),state.Seek,progress,reveal,dim);

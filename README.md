@@ -147,6 +147,7 @@ Turn off **Start with Windows** in Settings, quit Glasshouse from the tray and d
 | **Left-click** (Countdown) | Toggle between exact time and approximate days |
 | **Hover** | Reveal controls to add a countdown or move between pages |
 | **Hover the source icon** (Music) | Show the name of the playing app |
+| **Click the source icon** (Music) | Bring that app to the front |
 | **Right-click** a widget | Open its menu. Switches and ticks apply at once and keep the menu open |
 | **Click "Set city"** (Clock) | Choose a city when Windows does not share a location |
 | **Alt+Space** | Open the search bar, once it is turned on |

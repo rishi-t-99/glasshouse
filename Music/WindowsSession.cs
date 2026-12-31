@@ -38,6 +38,7 @@ namespace Glasshouse.Music {
     sealed class Channel : IDisposable {
         internal Session Session;
         internal MediaSource Source;
+        internal string App;
         internal Track Song=new Track();
         internal Playback State=new Playback();
         internal int Version,Skip=1;
@@ -202,7 +203,7 @@ namespace Glasshouse.Music {
                     all.Add(session,c);
                     string id=null;
                     Try(delegate{id=session.SourceAppUserModelId;});
-                    c.Source=MediaSource.Resolve(id);
+                    c.App=id;c.Source=MediaSource.Resolve(id);
                     Try(delegate{session.MediaPropertiesChanged+=MediaChanged;});
                     Try(delegate{session.PlaybackInfoChanged+=PlaybackChanged;});
                     Try(delegate{session.TimelinePropertiesChanged+=TimelineChanged;});

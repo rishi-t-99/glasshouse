@@ -26,7 +26,9 @@ namespace Glasshouse.Music {
             public SourceAccessible(MusicWindow owner,AccessibleObject root){window=owner;parent=root;}
             public override AccessibleObject Parent {get{return parent;}}
             public override string Name {get{return window.HasSource?"Media source, "+window.active.Source.Name:"Media source";}}
-            public override AccessibleRole Role {get{return AccessibleRole.Graphic;}}
+            public override AccessibleRole Role {get{return AccessibleRole.PushButton;}}
+            public override string DefaultAction {get{return "Open";}}
+            public override void DoDefaultAction(){window.OpenPlayer();}
             public override Rectangle Bounds {get{return window.HasSource?window.RectangleToScreen(window.SourceBounds):Rectangle.Empty;}}
             public override AccessibleStates State {get{
                 if(!window.HasSource)return AccessibleStates.Invisible;

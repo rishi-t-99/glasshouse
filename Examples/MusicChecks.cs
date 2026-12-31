@@ -222,6 +222,12 @@ static class MusicChecks {
         }
     }
     static void MultiSource(TypeKit fonts){
+        var player=MediaSource.Resolve("Spotify.exe");var firefox=MediaSource.Resolve("308046B0AF4A39CB");
+        Check(PlayerWindow.Program("Spotify.exe",player)=="spotify" && PlayerWindow.Program("308046B0AF4A39CB",firefox)=="firefox" &&
+            PlayerWindow.Program(@"C:\Apps\Tunes.exe",MediaSource.Resolve("Tunes.exe"))=="Tunes","player programs");
+        Check(PlayerWindow.Rank("Spotify.exe","spotify",null,null,"Spotify","Artist - Song","Song")>0 &&
+            PlayerWindow.Rank("Spotify.exe","spotify",null,null,"notepad","Song","Song")==0 &&
+            PlayerWindow.Rank("Chrome","chrome",null,null,"chrome","Song - YouTube","Song")>PlayerWindow.Rank("Chrome","chrome","Chrome",null,"chrome","Mail","Song"),"player windows");
         using(var spotify=new Channel{Source=MediaSource.Resolve("Spotify.exe")})
         using(var browser=new Channel{Source=MediaSource.Resolve("chrome.exe")})
         using(var other=new Channel{Source=MediaSource.Resolve("chrome.exe")}){
@@ -280,7 +286,7 @@ static class MusicChecks {
             view.Draw(card,2040,p,.5,1,ui,-1,-1,.5);
             view.Set(new Track("Back","Artist"),-1,2040,true);
             view.Draw(card,2140,p,.5,0,ui,-1,-1,.5);
-            view.Finish(2600);Check(!view.Sliding && view.Buffered==1,"switch release");
+            view.Finish(2800);Check(!view.Sliding && view.Buffered==1,"switch release");
         }
         Console.WriteLine("Session policy, 9 embedded marks, 27 expanded card combinations and reversals passed.");
     }

@@ -462,11 +462,16 @@ namespace Glasshouse.Music {
             if(e.Button!=MouseButtons.Left)return;
             EndDrag();
             int button=pressed;pressed=-1;
-            if(button>=0 && button!=MusicCard.SourceControl && button==Hit(e.Location) && source!=null){
+            if(button==MusicCard.SourceControl){
+                if(button==Hit(e.Location))OpenPlayer();
+            }else if(button>=0 && button==Hit(e.Location) && source!=null){
                 if(button>=4)source.Pick(button==4?-1:button==5?1:button-10-content.Index);
                 else source.Command(button,0);
             }
             PaintFrame(false);
+        }
+        void OpenPlayer(){
+            if(HasSource)PlayerWindow.Open(active.App,active.Source,active.Song.Empty?null:active.Song.Title);
         }
         void ShowMenu(){OpenMenu(Cursor.Position);}
         public void OpenMenu(Point anchor){
@@ -503,7 +508,8 @@ namespace Glasshouse.Music {
                 focus=i==3?MusicCard.SourceControl:i;
                 if(SourceFocus)AccessibilityNotifyClients(AccessibleEvents.Focus,0);
             }
-            else if(keys==Keys.Space || (keys==Keys.Enter && !SourceFocus))source.Command(keys==Keys.Space?1:focus,0);
+            else if(keys==Keys.Enter && SourceFocus)OpenPlayer();
+            else if(keys==Keys.Space || keys==Keys.Enter)source.Command(keys==Keys.Space?1:focus,0);
             else if(keys==Keys.Left || keys==Keys.Right)source.Command(keys==Keys.Left?0:2,0);
             else if(keys==Keys.Apps)ShowMenu();
             else return base.ProcessCmdKey(ref msg,keys);
